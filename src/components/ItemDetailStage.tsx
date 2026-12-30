@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   BookOpen,
   ChevronLeft,
@@ -57,6 +57,7 @@ export const ItemDetailStage: React.FC<ItemDetailStageProps> = ({
   const [downloading, setDownloading] = useState(false);
   const [infoMsg, setInfoMsg] = useState('');
   const [errorMsg, setErrorMsg] = useState('');
+  const [externalArticleUrl, setExternalArticleUrl] = useState<string | null>(null);
 
   const isCatalog = entry.entryType === 'catalog';
   const feedItem = entry.entryType === 'feed' ? entry.data : null;
@@ -70,11 +71,18 @@ export const ItemDetailStage: React.FC<ItemDetailStageProps> = ({
   const yemenSummaryAr = entry.data.yemenSummaryAr;
   const isDirectPdf = /\.pdf(\?|$)/i.test(sourceUrl);
 
+  useEffect(() => {
+    setInfoMsg('');
+    setErrorMsg('');
+    setExternalArticleUrl(null);
+  }, [entryId]);
+
   const handleLoadFullArticle = async () => {
     if (!feedItem || feedItem.fullTextEn) return;
     setReadingFull(true);
     setErrorMsg('');
     setInfoMsg('');
+    setExternalArticleUrl(null);
     try {
       const resp = await fetch('/api/article/read', {
         method: 'POST',
@@ -82,17 +90,39 @@ export const ItemDetailStage: React.FC<ItemDetailStageProps> = ({
         body: JSON.stringify({ url: feedItem.sourceUrl }),
       });
       if (!isJsonResponse(resp)) {
-        setInfoMsg('التفاصيل الأساسية متاحة أعلاه مباشرة — يمكنك ترجمتها أو تلخيصها الآن.');
+        setExternalArticleUrl(feedItem.sourceUrl);
+        setInfoMsg('التفاصيل الأساسية متاحة أعلاه مباشرة — أو افتح المقال الكامل في المصدر.');
         return;
       }
-      const data = (await resp.json()) as { fullText?: string; error?: string };
-      if (!resp.ok || !data.fullText) {
+      const data = (await resp.json()) as {
+        fullText?: string | null;
+        externalOnly?: boolean;
+        sourceUrl?: string;
+        message?: string;
+        error?: string;
+      };
+      if (data.fullText) {
+        onUpdateItem(entryId, { fullTextEn: data.fullText });
+        setInfoMsg('تم تحميل النص الكامل — يمكنك الآن ترجمته أو تلخيصه.');
+        return;
+      }
+      if (data.externalOnly) {
+        setExternalArticleUrl(data.sourceUrl || feedItem.sourceUrl);
+        setInfoMsg(
+          data.message || 'اضغط الزر أدناه لفتح المقال الكامل مباشرة في المتصفح.'
+        );
+        return;
+      }
+      if (!resp.ok) {
         throw new Error(data.error || 'تعذر جلب تفاصيل المقال كاملة حالياً.');
       }
-      onUpdateItem(entryId, { fullTextEn: data.fullText });
-      setInfoMsg('تم تحميل النص الكامل — يمكنك الآن ترجمته أو تلخيصه.');
     } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : 'تعذر جلب تفاصيل المقال كاملة حالياً.');
+      setExternalArticleUrl(feedItem.sourceUrl);
+      setInfoMsg(
+        err instanceof Error
+          ? `${err.message} يمكنك فتح المقال مباشرة من الزر أدناه.`
+          : 'يمكنك فتح المقال الكامل مباشرة من الزر أدناه.'
+      );
     } finally {
       setReadingFull(false);
     }
@@ -435,9 +465,21 @@ export const ItemDetailStage: React.FC<ItemDetailStageProps> = ({
           </p>
         )}
 
+        {feedItem && externalArticleUrl && (
+          <a
+            href={externalArticleUrl}
+            target="_blank"
+            rel="noreferrer"
+            className="min-h-[42px] w-full sm:w-auto inline-flex items-center justify-center gap-1.5 rounded-xl bg-sky-50 hover:bg-sky-100 border border-sky-200 px-4 text-xs font-bold text-[#0B2545] transition-colors"
+          >
+            <span>فتح المقال في المصدر</span>
+            <ExternalLink className="w-3.5 h-3.5 shrink-0" style={{ color: accentColor }} />
+          </a>
+        )}
+
         {/* In-app actions row */}
         <div className="flex flex-col sm:flex-row sm:items-center gap-2 pt-1">
-          {feedItem && !feedItem.fullTextEn && (
+          {feedItem && !feedItem.fullTextEn && !externalArticleUrl && (
             <button
               type="button"
               onClick={() => void handleLoadFullArticle()}

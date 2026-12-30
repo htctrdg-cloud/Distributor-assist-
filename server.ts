@@ -32,11 +32,82 @@ function isAllowedManufacturerHost(hostname: string): boolean {
 
 function isAllowedArticleHost(hostname: string): boolean {
   const host = hostname.toLowerCase();
-  return (
-    isAllowedManufacturerHost(host) ||
-    host === 'wegpress.net' ||
-    host.endsWith('.wegpress.net')
-  );
+  const allowedDomains = [
+    'xylem.com',
+    'xylect.com',
+    'weg.net',
+    'wegpress.net',
+    'news.google.com',
+    'wateronline.com',
+    'waterworld.com',
+    'worldpumps.com',
+    'impeller.net',
+    'empoweringpumps.com',
+    'businesswire.com',
+    'prnewswire.com',
+    'globenewswire.com',
+  ];
+  return allowedDomains.some((d) => host === d || host.endsWith(`.${d}`));
+}
+
+async function tryResolveGoogleNewsUrl(rawUrl: string): Promise<string | null> {
+  try {
+    const pageResp = await fetch(rawUrl, {
+      headers: {
+        'User-Agent':
+          'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36',
+        Accept: 'text/html,application/xhtml+xml;q=0.9,*/*;q=0.8',
+      },
+      redirect: 'follow',
+      signal: AbortSignal.timeout(7000),
+    });
+    if (pageResp.url && !/news\.google\.com/i.test(pageResp.url)) {
+      return pageResp.url;
+    }
+    const html = await pageResp.text();
+    const id = html.match(/data-n-a-id="([^"]+)"/)?.[1];
+    const ts = html.match(/data-n-a-ts="([^"]+)"/)?.[1];
+    const sg = html.match(/data-n-a-sg="([^"]+)"/)?.[1];
+    if (!id || !ts || !sg) return null;
+
+    const inner = JSON.stringify([
+      'garturlreq',
+      [
+        ['X', 'X', ['X', 'X'], null, null, 1, 1, 'US:en', null, 1, null, null, null, null, null, 0, 1],
+        'X',
+        'X',
+        1,
+        [1, 1, 1],
+        1,
+        1,
+        null,
+        0,
+        0,
+        null,
+        0,
+      ],
+      id,
+      Number(ts),
+      sg,
+    ]);
+    const body = `f.req=${encodeURIComponent(JSON.stringify([[['Fbv4je', inner, null, 'generic']]]))}`;
+    const batchResp = await fetch('https://news.google.com/_/DotsSplashUi/data/batchexecute', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/x-www-form-urlencoded;charset=UTF-8',
+        'User-Agent':
+          'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36',
+      },
+      body,
+      signal: AbortSignal.timeout(6000),
+    });
+    if (!batchResp.ok) return null;
+    const text = await batchResp.text();
+    const match = text.match(/garturlres\\",\\"([^\\"]+)/);
+    return match?.[1] ? match[1].replace(/\\u003d/g, '=').replace(/\\u0026/g, '&') : null;
+  } catch {
+    return null;
+  }
 }
 
 function decodeXmlEntities(str: string): string {
@@ -372,13 +443,58 @@ async function createServer() {
         return;
       }
       if (!isAllowedArticleHost(parsed.hostname)) {
-        res.status(403).json({
-          error: 'يمكن قراءة المقالات من مواقع المصنعين الرسمية فقط.',
+        res.json({
+          fullText: null,
+          externalOnly: true,
+          sourceUrl: parsed.toString(),
+          message:
+            'هذا الخبر منشور على موقع إخباري خارجي؛ يمكنك فتحه مباشرة في المتصفح لقراءة النص الكامل.',
         });
         return;
       }
 
-      const resp = await fetch(parsed.toString(), {
+      let targetUrl = parsed.toString();
+      if (parsed.hostname.toLowerCase().endsWith('news.google.com')) {
+        const resolved = await tryResolveGoogleNewsUrl(targetUrl);
+        if (!resolved) {
+          res.json({
+            fullText: null,
+            externalOnly: true,
+            sourceUrl: targetUrl,
+            message:
+              'النص الكامل محفوظ لدى الناشر الخارجي؛ اضغط زر «فتح المقال في المصدر» لقراءته مباشرة في المتصفح.',
+          });
+          return;
+        }
+        try {
+          const resolvedParsed = new URL(resolved);
+          if (
+            (resolvedParsed.protocol !== 'https:' && resolvedParsed.protocol !== 'http:') ||
+            !isAllowedArticleHost(resolvedParsed.hostname)
+          ) {
+            res.json({
+              fullText: null,
+              externalOnly: true,
+              sourceUrl: resolved,
+              message:
+                'النص الكامل منشور لدى الناشر الخارجي؛ اضغط زر «فتح المقال في المصدر» لقراءته مباشرة.',
+            });
+            return;
+          }
+          targetUrl = resolvedParsed.toString();
+        } catch {
+          res.json({
+            fullText: null,
+            externalOnly: true,
+            sourceUrl: targetUrl,
+            message:
+              'النص الكامل محفوظ لدى الناشر الخارجي؛ اضغط زر «فتح المقال في المصدر» لقراءته مباشرة في المتصفح.',
+          });
+          return;
+        }
+      }
+
+      const resp = await fetch(targetUrl, {
         headers: {
           'User-Agent':
             'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36',
@@ -388,8 +504,12 @@ async function createServer() {
       });
 
       if (!resp.ok) {
-        res.status(502).json({
-          error: 'المصدر لم يسمح بجلب الصفحة كاملة تلقائياً؛ تم عرض الملخص المتوفر.',
+        res.json({
+          fullText: null,
+          externalOnly: true,
+          sourceUrl: targetUrl,
+          message:
+            'المصدر يطلب فتح الصفحة مباشرة في المتصفح لقراءة النص الكامل؛ اضغط «فتح المقال في المصدر» أدناه.',
         });
         return;
       }
@@ -397,8 +517,12 @@ async function createServer() {
       const html = await resp.text();
       const paragraphs = extractArticleParagraphs(html);
       if (paragraphs.length === 0) {
-        res.status(422).json({
-          error: 'الصفحة تعتمد على عرض تفاعلي؛ يظل الملخص والتفاصيل الأساسية متاحين هنا.',
+        res.json({
+          fullText: null,
+          externalOnly: true,
+          sourceUrl: targetUrl,
+          message:
+            'الصفحة تعتمد على عرض تفاعلي في المتصفح؛ يمكنك فتح المقال مباشرة من الزر أدناه أو قراءة الملخص هنا.',
         });
         return;
       }
@@ -407,10 +531,15 @@ async function createServer() {
       res.json({
         fullText,
         paragraphCount: paragraphs.length,
+        sourceUrl: targetUrl,
       });
-    } catch (err) {
-      res.status(500).json({
-        error: err instanceof Error ? err.message : 'تعذر تحميل تفاصيل المقال حالياً.',
+    } catch {
+      res.json({
+        fullText: null,
+        externalOnly: true,
+        sourceUrl: String(req.body?.url || '').trim(),
+        message:
+          'تعذر استخراج النص تلقائياً حالياً؛ يمكنك فتح المقال مباشرة من زر المصدر أدناه.',
       });
     }
   });
