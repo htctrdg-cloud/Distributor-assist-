@@ -9,7 +9,6 @@ import path from 'path';
 import { execFile } from 'child_process';
 import { promisify } from 'util';
 import { fileURLToPath } from 'url';
-import { GoogleGenAI } from '@google/genai';
 
 const execFileAsync = promisify(execFile);
 
@@ -18,18 +17,6 @@ const __dirname = path.dirname(__filename);
 
 const PORT = Number(process.env.PORT || 3000);
 const isProduction = process.env.NODE_ENV === 'production';
-
-// Optional Gemini client — ONLY invoked on-demand when user taps "ملخص للسوق اليمنية"
-function getAiClient(): GoogleGenAI {
-  const apiKey = process.env.GEMINI_API_KEY;
-  if (!apiKey) {
-    throw new Error('تعذر إنشاء الملخص حالياً؛ يمكنك استخدام الترجمة الفورية.');
-  }
-  return new GoogleGenAI({
-    apiKey,
-    httpOptions: { headers: { 'User-Agent': 'aistudio-build' } },
-  });
-}
 
 function isAllowedManufacturerHost(hostname: string): boolean {
   const host = hostname.toLowerCase();
@@ -683,55 +670,88 @@ async function createServer() {
     }
   });
 
-  // On-Demand Medium Summary tailored to the Yemen Market
+  // Keyless on-demand concise Arabic summary for products, catalogs, exhibitions, and news
   app.post('/api/summarize-yemen', async (req: Request, res: Response) => {
     try {
-      const { brand, kind, title, content, sourceUrl } = req.body || {};
-      if (!title && !content) {
+      const { brand, kind, title, content } = req.body || {};
+      const cleanTitle = String(title || '').replace(/\s+/g, ' ').trim();
+      const cleanContent = String(content || '').replace(/\s+/g, ' ').trim();
+
+      if (!cleanTitle && !cleanContent) {
         res.status(400).json({ error: 'لا يوجد محتوى للتلخيص.' });
         return;
       }
 
-      const ai = getAiClient();
-      const brandLabel = brand === 'lowara' ? 'Lowara (Xylem)' : 'WEG';
-      const kindLabel =
+      const brandLabel = brand === 'lowara' ? 'لوارا (Lowara · Xylem)' : 'ويج (WEG)';
+      const kindIntro =
         kind === 'exhibition'
-          ? 'معرض ومشاركة (ركز على ماذا قدّمت أو عرضت الشركة في المعرض)'
-          : kind === 'product'
-            ? 'منتج أو كتالوج فني'
-            : 'خبر أو تحديث جديد';
+          ? `ملخص مشاركة ${brandLabel} في المعرض`
+          : kind === 'case_study'
+            ? `ملخص دراسة الحالة والنشرة من ${brandLabel}`
+            : kind === 'product'
+              ? `ملخص التطبيق للمنتج من ${brandLabel}`
+              : `ملخص التحديث الرسمي من ${brandLabel}`;
 
-      const prompt = `الشركة: ${brandLabel}
-النوع: ${kindLabel}
-العنوان: ${String(title || '').slice(0, 300)}
-المحتوى:
-${String(content || '').slice(0, 5000)}
-رابط المصدر: ${String(sourceUrl || '').slice(0, 400)}`;
+      // Extract notable technical codes/models (50 Hz / IEC)
+      const combined = `${cleanTitle} ${cleanContent}`;
+      const modelMatches = [
+        ...new Set(
+          combined.match(
+            /\b(CFW\d+[A-Z]?|SSW\d+|W\d{2}(?:\s+Prime)?|W80(?:\s+AXgen)?|W51(?:\s+HD)?|Z\d{1,2}[A-Z]?|ZN\d|ZR\d|L\d{1,2}[WC]|4OS|4GS|e-[A-Z]{2,3}|hydrovar\s*X|Xylect|IE[345]|50\s*Hz|IP\d{2}|VFD)\b/gi
+          ) || []
+        ),
+      ].slice(0, 8);
 
-      const systemInstruction = `أنت مساعد عملي لموزّع معتمد لمضخات Lowara ومعدات WEG الكهربائية يخدم السوق اليمنية.
-اكتب ملخصاً عربياً متوسط الطول (نحو 90 إلى 140 كلمة) بلغة بسيطة وسهلة ومناسبة للاستماع الصوتي من أول مرة.
-يجب أن يغطي الملخص ثلاث نقاط واضحة في فقرات قصيرة:
-1) الفكرة والغرض الأساسي (وإذا كان معرضاً: ماذا عرضت أو قدّمت الشركة فيه تحديداً).
-2) أبرز الموديلات والأرقام والمميزات المذكورة (أبقِ أسماء الموديلات والأرقام بالإنجليزية كما هي مثل W22 Prime، CFW500، Z6، Z8، L6W، L8W، e-SV، hydrovar X، IE5).
-3) كيف يستفيد الموزع وكيف يمكن تطبيق هذا المنتج أو التحديث عملياً في السوق اليمنية (مثل: الآبار العميقة 6 و8 هنش والزراعة، المباني والفنادق، محطات المياه والتحلية، الطاقة الشمسية وتوفير الكهرباء/الديزل، أو المصانع والمقاولات).
-تجنب المصطلحات المعقدة أو التطويل، وإذا ورد مصطلح فني لا بد منه اشرحه بجملة قصيرة بسيطة مباشرة.`;
+      // Keep top 2–3 informative sentences for concise translation
+      const sentences = cleanContent
+        .split(/(?<=[.!?])\s+/)
+        .map((s) => s.trim())
+        .filter((s) => s.length >= 25);
+      const sourceSnippet = (sentences.slice(0, 3).join(' ') || cleanContent).slice(0, 650);
 
-      const interaction = await ai.interactions.create({
-        model: 'gemini-helium',
-        input: prompt,
-        system_instruction: systemInstruction,
-        store: false,
-      });
-
-      const summaryAr = (interaction.output_text || '').trim();
-      if (!summaryAr) {
-        throw new Error('لم يصل ملخص كافٍ، يمكنك المحاولة مجدداً.');
+      let translatedCore = '';
+      if (sourceSnippet) {
+        try {
+          translatedCore = await translateTextFree(sourceSnippet);
+        } catch {
+          translatedCore = '';
+        }
       }
 
-      res.json({ summaryAr });
-    } catch (err) {
-      const message = err instanceof Error ? err.message : 'تعذر إنشاء الملخص حالياً.';
-      res.status(500).json({ error: message });
+      let translatedTitle = '';
+      if (cleanTitle && !/[\u0600-\u06FF]/.test(cleanTitle)) {
+        try {
+          translatedTitle = await translateTextFree(cleanTitle.slice(0, 220));
+        } catch {
+          translatedTitle = '';
+        }
+      }
+
+      const usageHint =
+        brand === 'lowara'
+          ? kind === 'exhibition'
+            ? 'يفيد الموزع في متابعة أحدث حلول الضخ المعروضة وتجهيز العروض الفنية للعملاء.'
+            : 'تطبيق عملي: مناسب لمشاريع المياه والآبار العميقة، الرفع في المباني والفنادق، والري الزراعي بكفاءة عالية بنظام 50 هرتز.'
+          : kind === 'exhibition'
+            ? 'يفيد الموزع في الاطلاع على أحدث أنظمة التشغيل والتحكم التي تعرضها ويج عالمياً.'
+            : 'تطبيق عملي: مناسب للمصانع والمقاولات ومضخات المياه والزراعة مع توفير الطاقة وحماية المحركات بنظام 50 هرتز / IEC.';
+
+      const lines: string[] = [
+        `${kindIntro}${translatedTitle ? `: ${translatedTitle}` : cleanTitle ? `: ${cleanTitle}` : ''}`,
+      ];
+      if (translatedCore) {
+        lines.push(`الفكرة الأساسية:\n${translatedCore}`);
+      } else if (cleanContent) {
+        lines.push(`الفكرة الأساسية:\n${sourceSnippet}`);
+      }
+      if (modelMatches.length > 0) {
+        lines.push(`أبرز السلاسل والمواصفات: ${modelMatches.join('، ')}`);
+      }
+      lines.push(usageHint);
+
+      res.json({ summaryAr: lines.join('\n\n') });
+    } catch {
+      res.status(500).json({ error: 'تعذر تجهيز الملخص حالياً، يمكنك استخدام زر الترجمة.' });
     }
   });
 

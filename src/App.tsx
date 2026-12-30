@@ -1,11 +1,9 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { onAuthStateChanged, type User } from 'firebase/auth';
 import {
   ArrowLeft,
   Bell,
   BookOpen,
   Briefcase,
-  Cloud,
   HelpCircle,
   LogOut,
   Newspaper,
@@ -13,15 +11,6 @@ import {
   Presentation,
   WifiOff,
 } from 'lucide-react';
-import {
-  auth,
-  loadCloudCatalogNotes,
-  loadCloudFeedItems,
-  saveCloudCatalogNote,
-  saveCloudFeedItem,
-  signInWithGoogle,
-  signOutAccount,
-} from './lib/firebase';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { PWAInstallPrompt } from './components/PWAInstallPrompt';
 import { EntryLoginScreen } from './components/EntryLoginScreen';
@@ -210,125 +199,12 @@ function AppContent() {
   const [newArrivals, setNewArrivals] = useState<FeedItem[]>([]);
   const [updatesModalOpen, setUpdatesModalOpen] = useState(false);
   const [guideOpen, setGuideOpen] = useState(false);
-  const [cloudUser, setCloudUser] = useState<User | null>(null);
-  const [authReady, setAuthReady] = useState(false);
-  const [cloudBusy, setCloudBusy] = useState(false);
   const feedItemsRef = React.useRef<FeedItem[]>(feedItems);
-  const lowaraCatalogsRef = React.useRef<LowaraCatalogItem[]>(lowaraCatalogs);
-  const wegCatalogsRef = React.useRef<LowaraCatalogItem[]>(wegCatalogs);
-  const cloudFeedIdsRef = React.useRef<Set<string>>(new Set());
-  const cloudCatalogIdsRef = React.useRef<Set<string>>(new Set());
   const autoCheckingRef = React.useRef(false);
 
   useEffect(() => {
     feedItemsRef.current = feedItems;
   }, [feedItems]);
-
-  useEffect(() => {
-    lowaraCatalogsRef.current = lowaraCatalogs;
-  }, [lowaraCatalogs]);
-
-  useEffect(() => {
-    wegCatalogsRef.current = wegCatalogs;
-  }, [wegCatalogs]);
-
-  useEffect(() => {
-    const unsubscribe = onAuthStateChanged(auth, (user) => {
-      setCloudUser(user);
-      setAuthReady(true);
-    });
-    return unsubscribe;
-  }, []);
-
-  const cloudUid = cloudUser?.emailVerified ? cloudUser.uid : null;
-
-  // Bounded one-time hydration from Firestore when user signs in with a verified Google account
-  useEffect(() => {
-    if (!authReady || !cloudUid) return;
-    let cancelled = false;
-
-    const hydrateFromCloud = async () => {
-      setCloudBusy(true);
-      try {
-        const [feedRes, catRes] = await Promise.all([
-          loadCloudFeedItems(cloudUid),
-          loadCloudCatalogNotes(cloudUid),
-        ]);
-        if (cancelled) return;
-
-        cloudFeedIdsRef.current = feedRes.existingDocIds;
-        cloudCatalogIdsRef.current = catRes.existingDocIds;
-
-        if (feedRes.items.length > 0) {
-          setFeedItems((prev) => mergeFeedItems(prev, feedRes.items));
-        }
-
-        if (catRes.notes.length > 0) {
-          const lowaraNotes = catRes.notes.filter((n) => n.brand !== 'weg');
-          const wegNotes = catRes.notes.filter((n) => n.brand === 'weg');
-          if (lowaraNotes.length > 0) {
-            setLowaraCatalogs((prev) => {
-              const byId = new Map(prev.map((c) => [c.id, c]));
-              for (const n of lowaraNotes) {
-                if (byId.has(n.id)) {
-                  byId.set(n.id, { ...byId.get(n.id)!, ...n });
-                } else {
-                  byId.set(n.id, n);
-                }
-              }
-              return [...byId.values()];
-            });
-          }
-          if (wegNotes.length > 0) {
-            setWegCatalogs((prev) => {
-              const byId = new Map(prev.map((c) => [c.id, c]));
-              for (const n of wegNotes) {
-                if (byId.has(n.id)) {
-                  byId.set(n.id, { ...byId.get(n.id)!, ...n });
-                } else {
-                  byId.set(n.id, n);
-                }
-              }
-              return [...byId.values()];
-            });
-          }
-        }
-      } catch {
-        // Keep local offline cache functioning seamlessly even if Firestore rules are not deployed yet
-      } finally {
-        if (!cancelled) setCloudBusy(false);
-      }
-    };
-
-    void hydrateFromCloud();
-    return () => {
-      cancelled = true;
-    };
-  }, [authReady, cloudUid]);
-
-  const handleToggleCloudAuth = useCallback(async () => {
-    setCloudBusy(true);
-    setNotice('');
-    try {
-      if (cloudUser) {
-        await signOutAccount();
-        cloudFeedIdsRef.current = new Set();
-        cloudCatalogIdsRef.current = new Set();
-        setNotice('تم تسجيل الخروج من المزامنة السحابية؛ بياناتك محفوظة محلياً.');
-      } else {
-        const cred = await signInWithGoogle();
-        setNotice(
-          cred.user.email
-            ? `تم ربط المزامنة السحابية بالحساب: ${cred.user.email}`
-            : 'تم تفعيل المزامنة السحابية مع Firestore.'
-        );
-      }
-    } catch {
-      setNotice('تعذر إتمام تسجيل الدخول السحابي حالياً؛ تأكد من تفعيل Google Auth في Firebase.');
-    } finally {
-      setCloudBusy(false);
-    }
-  }, [cloudUser]);
 
   useEffect(() => {
     try {
@@ -541,60 +417,19 @@ function AppContent() {
     [syncLowaraCatalogs]
   );
 
-  const handleUpdateItem = useCallback(
-    (id: string, patch: Partial<FeedItem>) => {
-      setFeedItems((prev) => prev.map((item) => (item.id === id ? { ...item, ...patch } : item)));
-      if (cloudUid) {
-        const existing = feedItemsRef.current.find((i) => i.id === id);
-        if (existing) {
-          void saveCloudFeedItem(cloudUid, { ...existing, ...patch }, cloudFeedIdsRef.current).catch(
-            () => {
-              // Silent fallback: localStorage remains source of truth offline
-            }
-          );
-        }
-      }
-    },
-    [cloudUid]
-  );
+  const handleUpdateItem = useCallback((id: string, patch: Partial<FeedItem>) => {
+    setFeedItems((prev) => prev.map((item) => (item.id === id ? { ...item, ...patch } : item)));
+  }, []);
 
-  const handleUpdateLowaraCatalog = useCallback(
-    (id: string, patch: Partial<LowaraCatalogItem>) => {
-      setLowaraCatalogs((prev) =>
-        prev.map((cat) => (cat.id === id ? { ...cat, ...patch } : cat))
-      );
-      if (cloudUid) {
-        const existing = lowaraCatalogsRef.current.find((c) => c.id === id);
-        if (existing) {
-          void saveCloudCatalogNote(
-            cloudUid,
-            { ...existing, ...patch },
-            'lowara',
-            cloudCatalogIdsRef.current
-          ).catch(() => {});
-        }
-      }
-    },
-    [cloudUid]
-  );
+  const handleUpdateLowaraCatalog = useCallback((id: string, patch: Partial<LowaraCatalogItem>) => {
+    setLowaraCatalogs((prev) =>
+      prev.map((cat) => (cat.id === id ? { ...cat, ...patch } : cat))
+    );
+  }, []);
 
-  const handleUpdateWegCatalog = useCallback(
-    (id: string, patch: Partial<LowaraCatalogItem>) => {
-      setWegCatalogs((prev) => prev.map((cat) => (cat.id === id ? { ...cat, ...patch } : cat)));
-      if (cloudUid) {
-        const existing = wegCatalogsRef.current.find((c) => c.id === id);
-        if (existing) {
-          void saveCloudCatalogNote(
-            cloudUid,
-            { ...existing, ...patch },
-            'weg',
-            cloudCatalogIdsRef.current
-          ).catch(() => {});
-        }
-      }
-    },
-    [cloudUid]
-  );
+  const handleUpdateWegCatalog = useCallback((id: string, patch: Partial<LowaraCatalogItem>) => {
+    setWegCatalogs((prev) => prev.map((cat) => (cat.id === id ? { ...cat, ...patch } : cat)));
+  }, []);
 
   const stats = useMemo(() => {
     const lowara = feedItems.filter((i) => i.brand === 'lowara');
@@ -742,27 +577,6 @@ function AppContent() {
               title="دليل التطبيق"
             >
               <HelpCircle className="w-4 h-4" />
-            </button>
-            <button
-              type="button"
-              onClick={() => void handleToggleCloudAuth()}
-              disabled={cloudBusy}
-              className={`relative min-h-[40px] min-w-[40px] inline-flex items-center justify-center rounded-xl border cursor-pointer transition-colors disabled:opacity-60 ${
-                cloudUid
-                  ? 'border-emerald-200 bg-emerald-50 text-emerald-700 hover:bg-emerald-100'
-                  : 'border-slate-200 bg-white text-slate-600 hover:text-[#0B2545] hover:bg-slate-50'
-              }`}
-              aria-label={cloudUid ? 'إدارة المزامنة السحابية' : 'تفعيل المزامنة السحابية'}
-              title={
-                cloudUid
-                  ? `متصل بالسحابة: ${cloudUser?.email || ''}`
-                  : 'ربط المزامنة السحابية بحساب Google'
-              }
-            >
-              <Cloud className="w-4 h-4" />
-              {cloudUid && (
-                <span className="absolute -top-0.5 -left-0.5 w-2.5 h-2.5 rounded-full bg-emerald-500 border-2 border-white" />
-              )}
             </button>
             <button
               type="button"

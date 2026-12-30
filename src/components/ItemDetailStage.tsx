@@ -369,7 +369,7 @@ export const ItemDetailStage: React.FC<ItemDetailStageProps> = ({
         {yemenSummaryAr && (
           <div className="rounded-2xl bg-sky-50/75 border border-sky-200 p-3.5 text-[14px] space-y-1.5">
             <div className="font-bold text-[#0B2545]">
-              ملخص الفكرة وتطبيقها في السوق اليمنية:
+              ملخص التطبيق للمنتج والفكرة:
             </div>
             <p className="text-slate-800 leading-[1.9] whitespace-pre-line">{yemenSummaryAr}</p>
           </div>
@@ -478,7 +478,7 @@ export const ItemDetailStage: React.FC<ItemDetailStageProps> = ({
                 ? 'تم التلخيص'
                 : summarizing
                   ? 'جاري التلخيص...'
-                  : 'ملخص للسوق اليمنية'}
+                  : 'ملخص التطبيق'}
             </span>
           </button>
         </div>

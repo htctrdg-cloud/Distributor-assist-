@@ -6,14 +6,12 @@ import {
   Briefcase,
   ChevronLeft,
   ChevronRight,
-  Cloud,
   Download,
   FileText,
   Languages,
   Newspaper,
   Package,
   Presentation,
-  Smartphone,
   Volume2,
   X,
 } from 'lucide-react';
@@ -37,6 +35,117 @@ interface GuideSlide {
   renderVisual: () => React.ReactNode;
 }
 
+const IPhoneInstallSvg: React.FC = () => (
+  <div className="h-44 sm:h-48 w-full flex items-center justify-center gap-3 sm:gap-5 px-3">
+    {/* Phone mockup with Safari Share icon */}
+    <svg
+      viewBox="0 0 150 185"
+      className="h-40 sm:h-44 w-auto drop-shadow-[0_14px_26px_rgba(0,0,0,0.35)] shrink-0"
+      role="img"
+      aria-label="خطوات التثبيت على آيفون عبر متصفح Safari"
+    >
+      {/* Phone body */}
+      <rect x="10" y="6" width="130" height="173" rx="22" fill="#0F172A" stroke="#7FE4FF" strokeWidth="2.5" />
+      <rect x="18" y="14" width="114" height="157" rx="16" fill="#F8FAFC" />
+      {/* Dynamic Island */}
+      <rect x="55" y="20" width="40" height="9" rx="4.5" fill="#0F172A" />
+      {/* Mini app preview inside Safari */}
+      <rect x="26" y="38" width="98" height="22" rx="6" fill="#0085AD" />
+      <rect x="33" y="45" width="46" height="4" rx="2" fill="#FFFFFF" opacity="0.95" />
+      <rect x="33" y="52" width="28" height="3" rx="1.5" fill="#9EEBFF" />
+      <rect x="26" y="66" width="46" height="42" rx="7" fill="#E0F4FA" stroke="#0085AD" strokeWidth="1" />
+      <rect x="78" y="66" width="46" height="42" rx="7" fill="#262B31" />
+      {/* Safari Share Sheet callout */}
+      <rect x="24" y="114" width="102" height="26" rx="7" fill="#FFFFFF" stroke="#0085AD" strokeWidth="1.5" />
+      <rect x="31" y="121" width="14" height="14" rx="3" fill="#0085AD" />
+      <line x1="38" y1="124" x2="38" y2="132" stroke="#FFFFFF" strokeWidth="1.8" strokeLinecap="round" />
+      <line x1="34" y1="128" x2="42" y2="128" stroke="#FFFFFF" strokeWidth="1.8" strokeLinecap="round" />
+      <text x="86" y="131" textAnchor="middle" fill="#0B2545" fontSize="8.5" fontWeight="700" fontFamily="sans-serif">
+        الشاشة الرئيسية
+      </text>
+      {/* Safari bottom toolbar */}
+      <rect x="18" y="144" width="114" height="27" rx="0" fill="#E2E8F0" />
+      {/* Animated pulsing ring on Share button */}
+      <circle cx="75" cy="157" r="14" fill="none" stroke="#0085AD" strokeWidth="2" opacity="0.65" className="guide-radar" />
+      <circle cx="75" cy="157" r="11" fill="#0085AD" />
+      {/* Share Icon (Square with arrow up) */}
+      <rect x="70" y="154" width="10" height="8" rx="1.5" fill="none" stroke="#FFFFFF" strokeWidth="1.5" />
+      <line x1="75" y1="158" x2="75" y2="149.5" stroke="#FFFFFF" strokeWidth="1.5" strokeLinecap="round" />
+      <polyline points="72,152.5 75,149.5 78,152.5" fill="none" stroke="#FFFFFF" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+
+    {/* Crisp numbered step badges beside illustration */}
+    <div className="space-y-2 text-right max-w-[165px]">
+      <div className="rounded-xl bg-white/15 border border-white/25 px-2.5 py-2 text-white">
+        <div className="text-[11px] font-bold text-[#9EEBFF]">1. افتح في Safari</div>
+        <div className="text-[10px] text-white/90 leading-snug">اضغط زر المشاركة بالأسفل</div>
+      </div>
+      <div className="rounded-xl bg-white/15 border border-white/25 px-2.5 py-2 text-white">
+        <div className="text-[11px] font-bold text-[#9EEBFF]">2. إضافة للشاشة الرئيسية</div>
+        <div className="text-[10px] text-white/90 leading-snug">Add to Home Screen (+)</div>
+      </div>
+      <div className="rounded-xl bg-white text-[#0B2545] px-2.5 py-1.5 shadow-md">
+        <div className="text-[11px] font-bold">3. اضغط «إضافة» (Add)</div>
+      </div>
+    </div>
+  </div>
+);
+
+const AndroidInstallSvg: React.FC = () => (
+  <div className="h-44 sm:h-48 w-full flex items-center justify-center gap-3 sm:gap-5 px-3">
+    {/* Android / Samsung phone mockup with Chrome 3-dots menu */}
+    <svg
+      viewBox="0 0 150 185"
+      className="h-40 sm:h-44 w-auto drop-shadow-[0_14px_26px_rgba(0,0,0,0.38)] shrink-0"
+      role="img"
+      aria-label="خطوات التثبيت على أندرويد وسامسونج عبر متصفح Chrome"
+    >
+      {/* Phone body */}
+      <rect x="10" y="6" width="130" height="173" rx="18" fill="#191D22" stroke="#93C5FD" strokeWidth="2.5" />
+      <rect x="18" y="14" width="114" height="157" rx="12" fill="#F8FAFC" />
+      {/* Camera punch-hole */}
+      <circle cx="75" cy="21" r="2.8" fill="#191D22" />
+      {/* Chrome top bar */}
+      <rect x="18" y="28" width="114" height="22" fill="#E2E8F0" />
+      <rect x="26" y="34" width="76" height="10" rx="5" fill="#FFFFFF" />
+      {/* Animated pulsing highlight on Chrome 3-dots menu */}
+      <circle cx="116" cy="39" r="13" fill="none" stroke="#0064A6" strokeWidth="2" opacity="0.65" className="guide-radar" />
+      <circle cx="116" cy="39" r="9" fill="#0064A6" />
+      <circle cx="116" cy="34.5" r="1.4" fill="#FFFFFF" />
+      <circle cx="116" cy="39" r="1.4" fill="#FFFFFF" />
+      <circle cx="116" cy="43.5" r="1.4" fill="#FFFFFF" />
+      {/* Popup menu card */}
+      <rect x="42" y="53" width="84" height="58" rx="8" fill="#FFFFFF" stroke="#CBD5E1" strokeWidth="1" />
+      <rect x="48" y="61" width="52" height="4" rx="2" fill="#CBD5E1" />
+      <rect x="46" y="71" width="76" height="20" rx="5" fill="#0064A6" />
+      <text x="84" y="84" textAnchor="middle" fill="#FFFFFF" fontSize="8.5" fontWeight="700" fontFamily="sans-serif">
+        تثبيت التطبيق
+      </text>
+      <rect x="48" y="97" width="44" height="4" rx="2" fill="#CBD5E1" />
+      {/* Mini app preview below */}
+      <rect x="26" y="118" width="46" height="42" rx="7" fill="#E0F4FA" stroke="#0085AD" strokeWidth="1" />
+      <rect x="78" y="118" width="46" height="42" rx="7" fill="#262B31" />
+      {/* Home gesture bar */}
+      <rect x="57" y="164" width="36" height="3" rx="1.5" fill="#94A3B8" />
+    </svg>
+
+    {/* Crisp numbered step badges beside illustration */}
+    <div className="space-y-2 text-right max-w-[165px]">
+      <div className="rounded-xl bg-white/15 border border-white/25 px-2.5 py-2 text-white">
+        <div className="text-[11px] font-bold text-[#9EEBFF]">1. افتح في Chrome</div>
+        <div className="text-[10px] text-white/90 leading-snug">اضغط القائمة الثلاثية (⋮) بالأعلى</div>
+      </div>
+      <div className="rounded-xl bg-white/15 border border-white/25 px-2.5 py-2 text-white">
+        <div className="text-[11px] font-bold text-[#9EEBFF]">2. تثبيت التطبيق</div>
+        <div className="text-[10px] text-white/90 leading-snug">Install app / إضافة للشاشة</div>
+      </div>
+      <div className="rounded-xl bg-white text-[#0B2545] px-2.5 py-1.5 shadow-md">
+        <div className="text-[11px] font-bold">3. أكّد التثبيت (Install)</div>
+      </div>
+    </div>
+  </div>
+);
+
 export const AppGuideModal: React.FC<AppGuideModalProps> = ({
   open,
   onClose,
@@ -51,7 +160,7 @@ export const AppGuideModal: React.FC<AppGuideModalProps> = ({
     if (open) setStep(0);
   }, [open]);
 
-  const total = 5;
+  const total = 6;
 
   const handleNext = () => {
     if (step < total - 1) {
@@ -86,18 +195,18 @@ export const AppGuideModal: React.FC<AppGuideModalProps> = ({
   const slides: GuideSlide[] = [
     {
       id: 'welcome',
-      stepLabel: 'خطوة 1 من 5',
+      stepLabel: 'خطوة 1 من 6',
       title: 'مرحباً بك في مساعد الموزع',
-      subtitle: 'بوابة واحدة تجمع لك كل جديد مصنعَي لوارا (Xylem) وويج (WEG) بتصميم سريع وسهل على الهاتف والحاسوب.',
+      subtitle: 'بوابة واحدة تجمع لك كل جديد مصنعَي لوارا (Xylem) وويج (WEG) بتصميم متناسق على الجوال والتابلت والحاسوب.',
       points: [
-        'دخول مباشر وسريع من أي هاتف بدون قيود',
+        'دخول مباشر وسريع من أي هاتف بدون تسجيل حساب أو قيود',
         'بطاقتان واضحتان: لوارا بالأزرق الرسمي وويج بلون CFW500 الصناعي',
         'تنقل أفقي باللمس أو فهرس منظم بدون تمرير طويل',
       ],
       accentBg: 'linear-gradient(135deg, #071929 0%, #005B78 55%, #0085AD 100%)',
       accentColor: '#0085AD',
       renderVisual: () => (
-        <div className="relative h-40 sm:h-44 w-full flex items-center justify-center gap-3 px-3">
+        <div className="relative h-44 sm:h-48 w-full flex items-center justify-center gap-3 px-3">
           <div className="guide-float w-[46%] max-w-[170px] rounded-2xl overflow-hidden border-2 border-[#7FE4FF]/70 bg-[#0085AD] shadow-[0_14px_30px_rgba(0,0,0,0.28)]">
             <div className="relative h-24 w-full bg-white">
               <img
@@ -134,7 +243,7 @@ export const AppGuideModal: React.FC<AppGuideModalProps> = ({
     },
     {
       id: 'catalogs',
-      stepLabel: 'خطوة 2 من 5',
+      stepLabel: 'خطوة 2 من 6',
       title: 'الكتالوجات والمانوال الرسمية',
       subtitle: 'جميع المراجع الإنجليزية بنظام 50 هرتز / IEC من مواقع المصنعين مباشرة مع تنزيل مضغوط عالي الجودة.',
       points: [
@@ -145,7 +254,7 @@ export const AppGuideModal: React.FC<AppGuideModalProps> = ({
       accentBg: 'linear-gradient(135deg, #004E67 0%, #0085AD 100%)',
       accentColor: '#005B78',
       renderVisual: () => (
-        <div className="relative h-40 sm:h-44 w-full flex items-center justify-center">
+        <div className="relative h-44 sm:h-48 w-full flex items-center justify-center">
           <div className="relative w-64 h-32 flex items-center justify-center">
             <div className="guide-float-delayed absolute right-2 top-3 w-36 rounded-2xl bg-white/15 border border-white/25 backdrop-blur-xs p-3 text-white">
               <div className="flex items-center gap-1.5 text-[11px] font-bold">
@@ -174,7 +283,7 @@ export const AppGuideModal: React.FC<AppGuideModalProps> = ({
     },
     {
       id: 'updates',
-      stepLabel: 'خطوة 3 من 5',
+      stepLabel: 'خطوة 3 من 6',
       title: 'أخبار 2026–2027+ وجلب آلي',
       subtitle: 'أرشيف شامل للمنتجات الجديدة، المعارض، الأخبار، ودراسات الحالات والنشرات لكلا المصنعين.',
       points: [
@@ -185,7 +294,7 @@ export const AppGuideModal: React.FC<AppGuideModalProps> = ({
       accentBg: 'linear-gradient(135deg, #191D22 0%, #262B31 55%, #0064A6 100%)',
       accentColor: '#0064A6',
       renderVisual: () => (
-        <div className="relative h-40 sm:h-44 w-full flex flex-col items-center justify-center gap-3">
+        <div className="relative h-44 sm:h-48 w-full flex flex-col items-center justify-center gap-3">
           <div className="relative flex items-center justify-center">
             <span className="guide-radar absolute w-16 h-16 rounded-full border-2 border-[#7FE4FF]/60" />
             <span className="guide-radar-delayed absolute w-16 h-16 rounded-full border-2 border-[#7FE4FF]/50" />
@@ -197,7 +306,7 @@ export const AppGuideModal: React.FC<AppGuideModalProps> = ({
             </div>
           </div>
 
-          <div className="flex items-center justify-center gap-2 text-[11px] font-bold text-white">
+          <div className="flex flex-wrap items-center justify-center gap-1.5 text-[11px] font-bold text-white px-2">
             <span className="inline-flex items-center gap-1 rounded-xl bg-white/15 border border-white/20 px-2.5 py-1">
               <Package className="w-3.5 h-3.5 text-[#9EEBFF]" />
               منتجات
@@ -210,7 +319,7 @@ export const AppGuideModal: React.FC<AppGuideModalProps> = ({
               <Briefcase className="w-3.5 h-3.5 text-[#9EEBFF]" />
               حالات ونشرات
             </span>
-            <span className="hidden sm:inline-flex items-center gap-1 rounded-xl bg-white/15 border border-white/20 px-2.5 py-1">
+            <span className="inline-flex items-center gap-1 rounded-xl bg-white/15 border border-white/20 px-2.5 py-1">
               <Newspaper className="w-3.5 h-3.5 text-[#9EEBFF]" />
               أخبار
             </span>
@@ -220,18 +329,18 @@ export const AppGuideModal: React.FC<AppGuideModalProps> = ({
     },
     {
       id: 'tools',
-      stepLabel: 'خطوة 4 من 5',
-      title: 'ترجمة، استماع صوتي، وملخص عملي',
+      stepLabel: 'خطوة 4 من 6',
+      title: 'ترجمة، استماع صوتي، وملخص التطبيق',
       subtitle: 'اقرأ التفاصيل كاملة وتصفّح الترجمة العربية واستمع إليها بصوت واضح دون مغادرة التطبيق.',
       points: [
         'زر «عرض تفاصيل أكثر» لجلب النص الكامل للمقال مباشرة',
         'زر «ترجمة» فورية و«استماع صوتي» عربي مضبوط النطق الفني',
-        'زر «ملخص للسوق اليمنية» يوضح الفائدة العملية في الآبار والمشاريع',
+        'زر «ملخص التطبيق» يجمع الفكرة وأبرز الموديلات والتطبيق العملي للمنتج',
       ],
       accentBg: 'linear-gradient(135deg, #0B2545 0%, #006B8C 100%)',
       accentColor: '#0B2545',
       renderVisual: () => (
-        <div className="relative h-40 sm:h-44 w-full flex items-center justify-center px-4">
+        <div className="relative h-44 sm:h-48 w-full flex items-center justify-center px-4">
           <div className="w-full max-w-xs rounded-2xl bg-white/95 text-[#0B2545] p-3.5 shadow-xl space-y-3">
             <div className="grid grid-cols-3 gap-2 text-[11px] font-bold">
               <div className="rounded-xl bg-sky-50 border border-sky-200 py-2 px-1 flex flex-col items-center gap-1">
@@ -265,36 +374,32 @@ export const AppGuideModal: React.FC<AppGuideModalProps> = ({
       ),
     },
     {
-      id: 'sync',
-      stepLabel: 'خطوة 5 من 5',
-      title: 'تثبيت على الهاتف ومزامنة اختيارية',
-      subtitle: 'يعمل التطبيق كتطبيق هاتف حقيقي حتى بدون إنترنت، مع خيار مزامنة حسابك سحابياً متى شئت.',
+      id: 'install-iphone',
+      stepLabel: 'خطوة 5 من 6',
+      title: 'تثبيت التطبيق على آيفون (iPhone)',
+      subtitle: 'ثبّت التطبيق كأيقونة مستقلة على شاشة هاتفك ليعمل بملء الشاشة وحتى عند ضعف الاتصال.',
       points: [
-        'أضف التطبيق إلى الشاشة الرئيسية في iPhone أو Samsung لفتحه فوراً',
-        'الأخبار والكتالوجات المحفوظة تبقى متاحة دائماً عند ضعف الشبكة',
-        'اضغط أيقونة السحابة في الأعلى لربط ترجماتك وملخصاتك بحساب Google اختيارياً',
+        'افتح رابط التطبيق باستخدام متصفح Safari',
+        'اضغط أيقونة المشاركة (مربع يخرج منه سهم للأعلى) في الشريط السفلي',
+        'اختر «إضافة إلى الشاشة الرئيسية» (Add to Home Screen) ثم اضغط «إضافة»',
       ],
-      accentBg: 'linear-gradient(135deg, #005B78 0%, #0F3A52 55%, #191D22 100%)',
+      accentBg: 'linear-gradient(135deg, #005B78 0%, #0085AD 100%)',
       accentColor: '#0085AD',
-      renderVisual: () => (
-        <div className="relative h-40 sm:h-44 w-full flex items-center justify-center gap-5 px-4">
-          <div className="guide-float flex flex-col items-center gap-1.5 rounded-2xl bg-white/15 border border-white/25 px-5 py-4 text-white">
-            <Smartphone className="w-8 h-8 text-[#9EEBFF]" />
-            <span className="text-[11px] font-bold">تطبيق هاتف سريع</span>
-          </div>
-
-          <div className="flex flex-col gap-1" aria-hidden="true">
-            <span className="w-2 h-2 rounded-full bg-[#7FE4FF]/90" />
-            <span className="w-2 h-2 rounded-full bg-white/60" />
-            <span className="w-2 h-2 rounded-full bg-[#7FE4FF]/90" />
-          </div>
-
-          <div className="guide-float-delayed flex flex-col items-center gap-1.5 rounded-2xl bg-white text-[#0B2545] px-5 py-4 shadow-xl">
-            <Cloud className="w-8 h-8 text-emerald-600" />
-            <span className="text-[11px] font-bold">مزامنة اختيارية</span>
-          </div>
-        </div>
-      ),
+      renderVisual: () => <IPhoneInstallSvg />,
+    },
+    {
+      id: 'install-android',
+      stepLabel: 'خطوة 6 من 6',
+      title: 'تثبيت التطبيق على أندرويد / سامسونج',
+      subtitle: 'أضف التطبيق إلى شاشة هاتفك خلال ثوانٍ من متصفح Chrome أو عبر زر التثبيت داخل التطبيق.',
+      points: [
+        'افتح رابط التطبيق باستخدام متصفح Chrome',
+        'اضغط القائمة الثلاثية (⋮) أعلى الشاشة أو زر التثبيت الظاهر في الأعلى',
+        'اختر «تثبيت التطبيق» أو «إضافة إلى الشاشة الرئيسية» ثم أكّد التثبيت',
+      ],
+      accentBg: 'linear-gradient(135deg, #191D22 0%, #262B31 55%, #0064A6 100%)',
+      accentColor: '#0064A6',
+      renderVisual: () => <AndroidInstallSvg />,
     },
   ];
 
@@ -323,7 +428,7 @@ export const AppGuideModal: React.FC<AppGuideModalProps> = ({
       onClick={onClose}
     >
       <div
-        className="guide-modal w-full max-w-md max-h-[90dvh] rounded-3xl bg-white border border-slate-200 shadow-[0_24px_70px_rgba(7,25,41,0.45)] overflow-hidden flex flex-col"
+        className="guide-modal w-full max-w-md sm:max-w-lg max-h-[90dvh] rounded-3xl bg-white border border-slate-200 shadow-[0_24px_70px_rgba(7,25,41,0.45)] overflow-hidden flex flex-col"
         onClick={(e) => e.stopPropagation()}
         onTouchStart={handleTouchStart}
         onTouchEnd={handleTouchEnd}
