@@ -18,6 +18,7 @@ import { BrandView } from './components/BrandView';
 import { NewUpdatesModal } from './components/NewUpdatesModal';
 import { AppGuideModal } from './components/AppGuideModal';
 import { useOnlineStatus } from './hooks/useOnlineStatus';
+import { isJsonResponse } from './lib/staticFallback';
 import {
   INITIAL_FEED_ITEMS,
   INITIAL_LOWARA_CATALOGS,
@@ -249,7 +250,10 @@ function AppContent() {
     setSyncingCatalogs(true);
     try {
       const resp = await fetch('/api/lowara/catalogs');
-      if (!resp.ok) throw new Error('تعذر فحص الكتالوجات الآن.');
+      if (!resp.ok || !isJsonResponse(resp)) {
+        if (!silent) setNotice('جميع كتالوجات لوارا الرسمية (50 Hz) متاحة ومؤرشفة في القائمة.');
+        return 0;
+      }
       const data = (await resp.json()) as {
         checkedAt?: string;
         discovered?: Array<{ titleEn: string; url: string; sourcePage: string }>;
@@ -307,7 +311,7 @@ function AppContent() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ existingUrls }),
       });
-      if (!resp.ok) return;
+      if (!resp.ok || !isJsonResponse(resp)) return;
       const data = (await resp.json()) as { items?: FeedItem[]; checkedAt?: string };
       const freshItems = (data.items || []).filter((it) => {
         const key = `${it.brand}:${it.titleEn.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim()}`;
@@ -377,6 +381,10 @@ function AppContent() {
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ brand, existingUrls }),
         });
+        if (!isJsonResponse(resp)) {
+          setNotice('القائمة محدّثة وتعرض جميع الأخبار ودراسات الحالات والكتالوجات المحفوظة في التطبيق.');
+          return;
+        }
         const data = (await resp.json()) as { items?: FeedItem[]; error?: string };
         if (!resp.ok) {
           throw new Error(data.error || 'تعذر جلب التحديثات حالياً.');

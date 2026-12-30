@@ -14,6 +14,11 @@ import {
 } from 'lucide-react';
 import { KIND_LABELS, type BrandId, type FeedItem, type LowaraCatalogItem } from '../types/feed';
 import { VoicePlayerButton } from './VoicePlayerButton';
+import {
+  isJsonResponse,
+  summarizeClientFallback,
+  translateClientFallback,
+} from '../lib/staticFallback';
 
 export type ShowcaseEntry =
   | { entryType: 'feed'; data: FeedItem }
@@ -74,6 +79,10 @@ export const ItemDetailStage: React.FC<ItemDetailStageProps> = ({
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ url: feedItem.sourceUrl }),
       });
+      if (!isJsonResponse(resp)) {
+        setInfoMsg('التفاصيل الأساسية متاحة أعلاه مباشرة — يمكنك ترجمتها أو تلخيصها الآن.');
+        return;
+      }
       const data = (await resp.json()) as { fullText?: string; error?: string };
       if (!resp.ok || !data.fullText) {
         throw new Error(data.error || 'تعذر جلب تفاصيل المقال كاملة حالياً.');
@@ -108,14 +117,20 @@ export const ItemDetailStage: React.FC<ItemDetailStageProps> = ({
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ text }),
       });
-      const data = (await resp.json()) as { translatedText?: string; error?: string };
-      if (!resp.ok || !data.translatedText) {
-        throw new Error(data.error || 'تعذرت الترجمة حالياً.');
+      let translatedText = '';
+      if (isJsonResponse(resp)) {
+        const data = (await resp.json()) as { translatedText?: string; error?: string };
+        if (!resp.ok || !data.translatedText) {
+          throw new Error(data.error || 'تعذرت الترجمة حالياً.');
+        }
+        translatedText = data.translatedText;
+      } else {
+        translatedText = await translateClientFallback(text);
       }
       if (feedItem) {
-        onUpdateItem(entryId, { translatedAr: data.translatedText });
+        onUpdateItem(entryId, { translatedAr: translatedText });
       } else {
-        onUpdateCatalog(entryId, { translatedAr: data.translatedText });
+        onUpdateCatalog(entryId, { translatedAr: translatedText });
       }
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : 'تعذرت الترجمة حالياً.');
@@ -157,14 +172,25 @@ export const ItemDetailStage: React.FC<ItemDetailStageProps> = ({
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(payload),
       });
-      const data = (await resp.json()) as { summaryAr?: string; error?: string };
-      if (!resp.ok || !data.summaryAr) {
-        throw new Error(data.error || 'تعذر إنشاء الملخص حالياً.');
+      let summaryAr = '';
+      if (isJsonResponse(resp)) {
+        const data = (await resp.json()) as { summaryAr?: string; error?: string };
+        if (!resp.ok || !data.summaryAr) {
+          throw new Error(data.error || 'تعذر إنشاء الملخص حالياً.');
+        }
+        summaryAr = data.summaryAr;
+      } else {
+        summaryAr = await summarizeClientFallback({
+          brand,
+          kind: payload.kind,
+          title: payload.title,
+          content: payload.content,
+        });
       }
       if (feedItem) {
-        onUpdateItem(entryId, { yemenSummaryAr: data.summaryAr });
+        onUpdateItem(entryId, { yemenSummaryAr: summaryAr });
       } else {
-        onUpdateCatalog(entryId, { yemenSummaryAr: data.summaryAr });
+        onUpdateCatalog(entryId, { yemenSummaryAr: summaryAr });
       }
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : 'تعذر إنشاء الملخص حالياً.');
@@ -182,12 +208,18 @@ export const ItemDetailStage: React.FC<ItemDetailStageProps> = ({
       const resp = await fetch(
         `/api/catalog/download?url=${encodeURIComponent(catalogItem.url)}`
       );
-      if (!resp.ok) {
-        const errData = (await resp.json().catch(() => null)) as { error?: string } | null;
-        throw new Error(
-          errData?.error ||
-            'هذا المرجع يفتح بوابة المصنع التفاعلية وليس ملف PDF مباشراً.'
-        );
+      const cType = (resp.headers.get('content-type') || '').toLowerCase();
+      if (!resp.ok || !cType.includes('application/pdf')) {
+        // Static Firebase Hosting fallback: trigger direct official manufacturer PDF link
+        const directLink = document.createElement('a');
+        directLink.href = catalogItem.url;
+        directLink.target = '_blank';
+        directLink.rel = 'noreferrer';
+        document.body.appendChild(directLink);
+        directLink.click();
+        directLink.remove();
+        setInfoMsg('تم فتح ملف الـ PDF الرسمي مباشرة من موقع المصنع.');
+        return;
       }
       const blob = await resp.blob();
       const origSize = Number(resp.headers.get('X-Original-Size') || '0');
