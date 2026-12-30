@@ -12,14 +12,14 @@ export default defineConfig(() => {
       tailwindcss(),
       VitePWA({
         registerType: 'autoUpdate',
-        includeAssets: ['icon.svg', 'apple-touch-icon.png', 'pwa-192x192.png', 'pwa-512x512.png', 'pwa-maskable-512x512.png'],
+        includeAssets: ['icon.svg', 'ayb-mark.png', 'apple-touch-icon.png', 'pwa-192x192.png', 'pwa-512x512.png', 'pwa-maskable-512x512.png'],
         manifest: {
           id: '/',
           name: 'مساعد الموزع',
           short_name: 'مساعدالموزع',
           description: 'مساعد ذكي باللغة العربية لوكلاء Xylem/Lowara وWEG لترجمة وتلخيص الرسائل والأخبار والمشاريع وتجهيز مسودات الردود الإنجليزية.',
           theme_color: '#0B2545',
-          background_color: '#F4F6F9',
+          background_color: '#FFFFFF',
           display: 'standalone',
           orientation: 'portrait',
           dir: 'rtl',

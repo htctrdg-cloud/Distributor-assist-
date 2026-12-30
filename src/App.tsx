@@ -541,7 +541,7 @@ function AppContent() {
             <img
               src="/icon.svg"
               alt="أمين محمد اليماني وأخيه"
-              className="w-9 h-9 rounded-xl shrink-0"
+              className="w-9 h-9 rounded-xl shrink-0 border border-slate-200 bg-white"
             />
             <div className="min-w-0">
               <h1 className="text-[15px] sm:text-[17px] font-bold text-[#0B2545] leading-snug truncate">
