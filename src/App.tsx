@@ -12,7 +12,7 @@ import {
   WifiOff,
 } from 'lucide-react';
 import { ErrorBoundary } from './components/ErrorBoundary';
-import { PWAInstallPrompt } from './components/PWAInstallPrompt';
+import { PWAInstallOverlays, PWAInstallPrompt } from './components/PWAInstallPrompt';
 import { EntryLoginScreen } from './components/EntryLoginScreen';
 import { BrandView } from './components/BrandView';
 import { NewUpdatesModal } from './components/NewUpdatesModal';
@@ -529,6 +529,7 @@ function AppContent() {
           lowaraImage={LOWARA_HERO_IMG}
           wegImage={WEG_VFD_IMG}
         />
+        <PWAInstallOverlays suppressBanner={guideOpen} />
       </>
     );
   }
@@ -924,6 +925,8 @@ function AppContent() {
         lowaraImage={LOWARA_HERO_IMG}
         wegImage={WEG_VFD_IMG}
       />
+
+      <PWAInstallOverlays suppressBanner={guideOpen || updatesModalOpen} />
     </div>
   );
 }

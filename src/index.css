@@ -34,6 +34,7 @@
     color: #0F172A;
     font-family: "IBM Plex Sans Arabic", system-ui, -apple-system, sans-serif;
     overflow-x: hidden;
+    overscroll-behavior-y: none;
     -webkit-tap-highlight-color: transparent;
   }
 
@@ -168,6 +169,15 @@
   animation: guideWave 1.1s ease-in-out infinite;
 }
 
+@keyframes installBannerIn {
+  from { opacity: 0; transform: translateY(20px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+.install-banner-enter {
+  animation: installBannerIn 0.34s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .guide-backdrop,
   .guide-modal,
@@ -177,7 +187,8 @@
   .guide-radar,
   .guide-radar-delayed,
   .guide-drop,
-  .guide-wave-bar {
+  .guide-wave-bar,
+  .install-banner-enter {
     animation: none !important;
   }
 }
