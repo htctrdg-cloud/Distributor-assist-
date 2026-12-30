@@ -1,0 +1,19 @@
+# Firebase App Hosting configuration for deploying both the UI and Express /api/* server from GitHub.
+runConfig:
+  cpu: 1
+  memoryMiB: 512
+  minInstances: 0
+  maxInstances: 4
+  concurrency: 80
+
+scripts:
+  buildCommand: npm run build
+  runCommand: npm start
+
+env:
+  - variable: NODE_ENV
+    value: production
+  # To enable on-demand Yemen market summaries in production, create a secret named GEMINI_API_KEY
+  # in Firebase App Hosting / Secret Manager and uncomment below:
+  # - variable: GEMINI_API_KEY
+  #   secret: GEMINI_API_KEY

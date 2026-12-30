@@ -735,6 +735,10 @@ ${String(content || '').slice(0, 5000)}
     }
   });
 
+  app.get('/api/health', (_req: Request, res: Response) => {
+    res.json({ ok: true });
+  });
+
   if (!isProduction) {
     const { createServer: createViteServer } = await import('vite');
     const vite = await createViteServer({
@@ -743,11 +747,13 @@ ${String(content || '').slice(0, 5000)}
     });
     app.use(vite.middlewares);
   } else {
-    const distPath = path.resolve(__dirname, 'dist');
-    if (fs.existsSync(distPath)) {
-      app.use(express.static(distPath));
+    const candidateDist = fs.existsSync(path.resolve(__dirname, 'dist'))
+      ? path.resolve(__dirname, 'dist')
+      : path.resolve(process.cwd(), 'dist');
+    if (fs.existsSync(candidateDist)) {
+      app.use(express.static(candidateDist));
       app.get('*', (_req, res) => {
-        res.sendFile(path.join(distPath, 'index.html'));
+        res.sendFile(path.join(candidateDist, 'index.html'));
       });
     }
   }
