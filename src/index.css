@@ -1,0 +1,92 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans: "IBM Plex Sans Arabic", system-ui, -apple-system, sans-serif;
+  --font-display: "Tajawal", "IBM Plex Sans Arabic", system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+  --color-brand-navy: #0B2545;
+  --color-brand-lowara: #0085AD;
+  --color-brand-lowara-dark: #005B78;
+  --color-brand-lowara-light: #7FE4FF;
+  --color-brand-weg: #0064A6;
+  --color-brand-weg-ral: #225F78;
+  --color-brand-cfw-base: #262B31;
+  --color-brand-cfw-deep: #191D22;
+  --color-brand-cfw-ivory: #E6E8EB;
+  --color-surface-canvas: #F4F6F9;
+}
+
+@layer base {
+  html {
+    font-size: 16.5px;
+  }
+
+  @media (min-width: 640px) {
+    html {
+      font-size: 17px;
+    }
+  }
+
+  html,
+  body {
+    direction: rtl;
+    background-color: #F4F6F9;
+    color: #0F172A;
+    font-family: "IBM Plex Sans Arabic", system-ui, -apple-system, sans-serif;
+    overflow-x: hidden;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  h1, h2, h3 {
+    font-family: "Tajawal", "IBM Plex Sans Arabic", system-ui, sans-serif;
+    text-wrap: balance;
+  }
+}
+
+.min-h-dvh-safe {
+  min-height: 100dvh;
+}
+
+.pb-safe {
+  padding-bottom: max(0.5rem, env(safe-area-inset-bottom));
+}
+
+.pb-nav-safe {
+  padding-bottom: calc(4.75rem + env(safe-area-inset-bottom));
+}
+
+.pt-safe {
+  padding-top: env(safe-area-inset-top);
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+.hint-scrollbar {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(11, 37, 69, 0.28) rgba(11, 37, 69, 0.06);
+}
+
+.hint-scrollbar::-webkit-scrollbar {
+  height: 5px;
+}
+
+.hint-scrollbar::-webkit-scrollbar-track {
+  background: rgba(11, 37, 69, 0.06);
+  border-radius: 9999px;
+}
+
+.hint-scrollbar::-webkit-scrollbar-thumb {
+  background: rgba(11, 37, 69, 0.28);
+  border-radius: 9999px;
+}

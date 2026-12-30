@@ -1,0 +1,188 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Distributor account preferences and sync state",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "displayName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "appEmail": { "type": "string", "maxLength": 200 },
+        "pinHash": { "type": "string", "maxLength": 128 },
+        "seededVersion": { "type": "string", "maxLength": 32 },
+        "lastNewsSyncAt": { "type": "string", "maxLength": 64 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "displayName", "createdAt", "updatedAt"]
+    },
+    "Company": {
+      "title": "Company",
+      "description": "Manufacturer brand configuration tracked by email domain and website",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "domain": { "type": "string", "minLength": 3, "maxLength": 120 },
+        "websiteUrl": { "type": "string", "maxLength": 300 },
+        "rssUrl": { "type": "string", "maxLength": 400 },
+        "colorHex": { "type": "string", "maxLength": 16, "pattern": "^#[0-9a-fA-F]{6}$" },
+        "description": { "type": "string", "maxLength": 400 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "name", "domain", "createdAt", "updatedAt"]
+    },
+    "DistributorMessage": {
+      "title": "DistributorMessage",
+      "description": "Analyzed incoming manufacturer email card with Arabic summary, invoice extraction, and English draft reply",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "companyId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "companyName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "senderName": { "type": "string", "maxLength": 120 },
+        "senderEmail": { "type": "string", "maxLength": 200 },
+        "senderDepartment": { "type": "string", "maxLength": 120 },
+        "messageType": { "type": "string", "enum": ["sales", "engineering", "shipping", "pricing", "account"] },
+        "priority": { "type": "string", "enum": ["urgent", "high", "normal"] },
+        "dueDate": { "type": "string", "maxLength": 64 },
+        "subject": { "type": "string", "minLength": 1, "maxLength": 300 },
+        "summaryAr": { "type": "string", "minLength": 1, "maxLength": 4000 },
+        "whatTheyWant": { "type": "string", "maxLength": 1200 },
+        "actionRequired": { "type": "string", "maxLength": 1200 },
+        "amountText": { "type": "string", "maxLength": 120 },
+        "invoiceNumber": { "type": "string", "maxLength": 120 },
+        "shipmentDate": { "type": "string", "maxLength": 64 },
+        "hasDiscrepancy": { "type": "boolean" },
+        "discrepancyNote": { "type": "string", "maxLength": 1000 },
+        "invoiceItems": { "type": "array" },
+        "draftReplyEn": { "type": "string", "maxLength": 6000 },
+        "isRead": { "type": "boolean" },
+        "isSample": { "type": "boolean" },
+        "sourceType": { "type": "string", "enum": ["forwarded_email", "manual_paste", "sample"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "companyId", "companyName", "messageType", "priority", "subject", "summaryAr", "createdAt", "updatedAt"]
+    },
+    "ProductCard": {
+      "title": "ProductCard",
+      "description": "Arabic technical summary card for a manufacturer product",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "companyId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "companyName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "modelName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "category": { "type": "string", "maxLength": 120 },
+        "applicationAr": { "type": "string", "maxLength": 1200 },
+        "specsSummaryAr": { "type": "string", "maxLength": 2000 },
+        "flowHeadRange": { "type": "string", "maxLength": 200 },
+        "powerEfficiency": { "type": "string", "maxLength": 200 },
+        "material": { "type": "string", "maxLength": 200 },
+        "differentiatorAr": { "type": "string", "maxLength": 1200 },
+        "imageUrl": { "type": "string", "maxLength": 500 },
+        "sourceUrl": { "type": "string", "maxLength": 500 },
+        "year": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "companyId", "companyName", "modelName", "specsSummaryAr", "createdAt", "updatedAt"]
+    },
+    "ProjectCard": {
+      "title": "ProjectCard",
+      "description": "2026+ manufacturer reference project summarized in Arabic",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "companyId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "companyName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "titleAr": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "location": { "type": "string", "maxLength": 160 },
+        "problemAr": { "type": "string", "maxLength": 1000 },
+        "productsUsed": { "type": "string", "maxLength": 500 },
+        "resultAr": { "type": "string", "maxLength": 1200 },
+        "salesPitchAr": { "type": "string", "maxLength": 800 },
+        "sourceUrl": { "type": "string", "maxLength": 500 },
+        "year": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "companyId", "companyName", "titleAr", "resultAr", "createdAt", "updatedAt"]
+    },
+    "LibraryItem": {
+      "title": "LibraryItem",
+      "description": "Lightweight metadata index for catalogs, images, and PDFs stored on the phone",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "fileName": { "type": "string", "minLength": 1, "maxLength": 240 },
+        "mimeType": { "type": "string", "maxLength": 120 },
+        "fileSizeBytes": { "type": "number" },
+        "companyId": { "type": "string", "maxLength": 128 },
+        "companyName": { "type": "string", "maxLength": 80 },
+        "summaryAr": { "type": "string", "maxLength": 3000 },
+        "tags": { "type": "array" },
+        "thumbnailDataUrl": { "type": "string", "maxLength": 65000 },
+        "localBlobKey": { "type": "string", "maxLength": 160 },
+        "sourceType": { "type": "string", "enum": ["upload", "camera", "email_attachment", "reference"] },
+        "dateLabel": { "type": "string", "maxLength": 64 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "fileName", "companyName", "summaryAr", "createdAt", "updatedAt"]
+    },
+    "NewsItem": {
+      "title": "NewsItem",
+      "description": "2026+ manufacturer news alert summarized in simple Arabic for voice listening",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "companyId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "companyName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "category": { "type": "string", "enum": ["products", "projects", "coatings", "awards", "exhibitions", "investments", "other"] },
+        "titleAr": { "type": "string", "minLength": 1, "maxLength": 240 },
+        "titleEn": { "type": "string", "maxLength": 300 },
+        "summaryAr": { "type": "string", "minLength": 1, "maxLength": 4000 },
+        "sourceUrl": { "type": "string", "minLength": 1, "maxLength": 500 },
+        "publishedAt": { "type": "string", "maxLength": 64 },
+        "year": { "type": "number" },
+        "isRead": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "companyId", "companyName", "category", "titleAr", "summaryAr", "sourceUrl", "year", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Owner-only distributor profile and sync metadata"
+    },
+    "/users/{userId}/companies/{companyId}": {
+      "schema": { "$ref": "#/entities/Company" },
+      "description": "Manufacturer companies tracked by domain"
+    },
+    "/users/{userId}/messages/{messageId}": {
+      "schema": { "$ref": "#/entities/DistributorMessage" },
+      "description": "Analyzed incoming emails and draft replies"
+    },
+    "/users/{userId}/products/{productId}": {
+      "schema": { "$ref": "#/entities/ProductCard" },
+      "description": "Product technical cards for Lowara, WEG, and custom brands"
+    },
+    "/users/{userId}/projects/{projectId}": {
+      "schema": { "$ref": "#/entities/ProjectCard" },
+      "description": "2026+ documented projects with sales pitch"
+    },
+    "/users/{userId}/library/{itemId}": {
+      "schema": { "$ref": "#/entities/LibraryItem" },
+      "description": "Lightweight file index (originals stay on distributor phone)"
+    },
+    "/users/{userId}/news/{newsId}": {
+      "schema": { "$ref": "#/entities/NewsItem" },
+      "description": "2026+ RSS and weekly monitored news alerts"
+    }
+  }
+}

@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <rect width="512" height="512" fill="#0B2545"/>
+  <g transform="translate(256,256)">
+    <!-- Outer fluid arc (Lowara blue) -->
+    <path d="M -98 -24 A 104 104 0 1 1 56 88" fill="none" stroke="#38BDF8" stroke-width="34" stroke-linecap="round"/>
+    <!-- Inner rotor arc (crisp white) -->
+    <path d="M 98 24 A 104 104 0 1 1 -56 -88" fill="none" stroke="#FFFFFF" stroke-width="34" stroke-linecap="round"/>
+    <!-- Central diamond hub -->
+    <rect x="-24" y="-24" width="48" height="48" rx="10" transform="rotate(45)" fill="#38BDF8"/>
+  </g>
+</svg>

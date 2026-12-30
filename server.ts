@@ -1,0 +1,763 @@
+import dotenv from 'dotenv';
+dotenv.config();
+
+import express, { type Request, type Response } from 'express';
+import crypto from 'crypto';
+import fs from 'fs';
+import os from 'os';
+import path from 'path';
+import { execFile } from 'child_process';
+import { promisify } from 'util';
+import { fileURLToPath } from 'url';
+import { GoogleGenAI } from '@google/genai';
+
+const execFileAsync = promisify(execFile);
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+
+const PORT = Number(process.env.PORT || 3000);
+const isProduction = process.env.NODE_ENV === 'production';
+
+// Optional Gemini client — ONLY invoked on-demand when user taps "ملخص للسوق اليمنية"
+function getAiClient(): GoogleGenAI {
+  const apiKey = process.env.GEMINI_API_KEY;
+  if (!apiKey) {
+    throw new Error('تعذر إنشاء الملخص حالياً؛ يمكنك استخدام الترجمة الفورية.');
+  }
+  return new GoogleGenAI({
+    apiKey,
+    httpOptions: { headers: { 'User-Agent': 'aistudio-build' } },
+  });
+}
+
+function isAllowedManufacturerHost(hostname: string): boolean {
+  const host = hostname.toLowerCase();
+  return (
+    host === 'xylem.com' ||
+    host.endsWith('.xylem.com') ||
+    host === 'xylect.com' ||
+    host.endsWith('.xylect.com') ||
+    host === 'weg.net' ||
+    host.endsWith('.weg.net')
+  );
+}
+
+function isAllowedArticleHost(hostname: string): boolean {
+  const host = hostname.toLowerCase();
+  return (
+    isAllowedManufacturerHost(host) ||
+    host === 'wegpress.net' ||
+    host.endsWith('.wegpress.net')
+  );
+}
+
+function decodeXmlEntities(str: string): string {
+  return str
+    .replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, '$1')
+    .replace(/&#(\d+);/g, (_, code) => String.fromCharCode(Number(code)))
+    .replace(/&#x([0-9a-fA-F]+);/g, (_, code) => String.fromCharCode(parseInt(code, 16)))
+    .replace(/&amp;/g, '&')
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>')
+    .replace(/&quot;/g, '"')
+    .replace(/&apos;/g, "'")
+    .replace(/&#8217;/g, "'")
+    .replace(/&#8216;/g, "'")
+    .replace(/&#8220;/g, '"')
+    .replace(/&#8221;/g, '"')
+    .replace(/&#8211;/g, '–')
+    .replace(/&#8212;/g, '—')
+    .replace(/&nbsp;/g, ' ');
+}
+
+function stripHtml(html: string): string {
+  return decodeXmlEntities(html)
+    .replace(/<script[\s\S]*?<\/script>/gi, ' ')
+    .replace(/<style[\s\S]*?<\/style>/gi, ' ')
+    .replace(/<svg[\s\S]*?<\/svg>/gi, ' ')
+    .replace(/<noscript[\s\S]*?<\/noscript>/gi, ' ')
+    .replace(/<[^>]+>/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+function extractArticleParagraphs(html: string): string[] {
+  // Narrow to <article> or <main> if present to skip header/footer/menus
+  const articleMatch = html.match(/<article[\s>][\s\S]*?<\/article>/i);
+  const mainMatch = html.match(/<main[\s>][\s\S]*?<\/main>/i);
+  const scoped = (articleMatch?.[0] || mainMatch?.[0] || html)
+    .replace(/<(script|style|nav|footer|header|aside|form|noscript|svg)[\s>][\s\S]*?<\/\1>/gi, ' ');
+
+  const pMatches = [...scoped.matchAll(/<p[^>]*>([\s\S]*?)<\/p>/gi)];
+  const paragraphs: string[] = [];
+  const seen = new Set<string>();
+
+  for (const m of pMatches) {
+    const clean = stripHtml(m[1]);
+    if (clean.length < 45) continue;
+    if (/cookie|privacy policy|all rights reserved|subscribe|sign up|accept all|javascript/i.test(clean)) {
+      continue;
+    }
+    if (seen.has(clean)) continue;
+    seen.add(clean);
+    paragraphs.push(clean);
+    if (paragraphs.length >= 14) break;
+  }
+
+  return paragraphs;
+}
+
+type ItemKind = 'product' | 'exhibition' | 'news' | 'case_study';
+
+function classifyItemKind(title: string, text: string, categories: string[]): ItemKind {
+  const combined = `${title} ${text} ${categories.join(' ')}`.toLowerCase();
+  if (
+    /\b(case study|case-study|bulletin|whitepaper|application note|retrofits|modernise|modernisation|cement facility|pipeline management|supporting feed mills|tallest building|tallest residential tower|molino stucky)\b/.test(
+      combined
+    )
+  ) {
+    return 'case_study';
+  }
+  if (
+    /\b(expo|exhibition|trade show|adipec|wetex|ifat|mce|mostra convegno|hillhead|press pack|energia|stand|hall|booth|showcase|unveil at)\b/.test(
+      combined
+    )
+  ) {
+    return 'exhibition';
+  }
+  if (
+    /\b(award|supplier of the year|acqui|partner|named|appoint|report|results|sustainability)\b/.test(
+      title.toLowerCase()
+    )
+  ) {
+    return 'news';
+  }
+  if (
+    /\b(launch|new product|series|motor|pump|drive|inverter|vfd|soft starter|ie5|ie4|w22|w23|w51|w80|cfw|ssw|adl500|e-sv|e-nsc|e-hm|hydrovar|ecocirc|submersible|borehole|bess|duracoil|coating|gear|digital tool)\b/.test(
+      combined
+    )
+  ) {
+    return 'product';
+  }
+  return 'news';
+}
+
+interface FeedOutputItem {
+  id: string;
+  brand: 'lowara' | 'weg';
+  kind: ItemKind;
+  titleEn: string;
+  titleAr?: string;
+  excerptEn: string;
+  exhibitionLocation?: string;
+  exhibitionShowcaseEn?: string;
+  sourceUrl: string;
+  publishedAt: string;
+  year: number;
+}
+
+function parseRssXml(xml: string, brand: 'lowara' | 'weg'): FeedOutputItem[] {
+  const items: FeedOutputItem[] = [];
+  const blocks = xml.match(/<item[\s>][\s\S]*?<\/item>/gi) || [];
+
+  for (const block of blocks) {
+    const titleMatch = block.match(/<title[^>]*>([\s\S]*?)<\/title>/i);
+    const linkMatch = block.match(/<link[^>]*>([\s\S]*?)<\/link>/i);
+    const pubDateMatch = block.match(/<pubDate[^>]*>([\s\S]*?)<\/pubDate>/i);
+    const contentMatch = block.match(/<content:encoded[^>]*>([\s\S]*?)<\/content:encoded>/i);
+    const descMatch = block.match(/<description[^>]*>([\s\S]*?)<\/description>/i);
+    const catMatches = [...block.matchAll(/<category[^>]*>([\s\S]*?)<\/category>/gi)].map((m) =>
+      stripHtml(m[1])
+    );
+
+    const titleEn = titleMatch ? stripHtml(titleMatch[1]).slice(0, 260) : '';
+    const sourceUrl = linkMatch ? decodeXmlEntities(linkMatch[1]).trim().slice(0, 500) : '';
+    const pubRaw = pubDateMatch ? decodeXmlEntities(pubDateMatch[1]).trim() : '';
+    const parsedDate = pubRaw ? new Date(pubRaw) : null;
+    const isValidDate = parsedDate && !Number.isNaN(parsedDate.getTime());
+    const year = isValidDate ? parsedDate.getFullYear() : 2026;
+    if (year < 2026 || !titleEn || !sourceUrl) continue;
+
+    // Skip non-English duplicate regional posts (e.g. Spanish WEG Iberia) and financial filings / unrelated noise
+    if (
+      /\b(se incorpora|celebra su|se traslada|nuevas oficinas|nueva sede|form 10-k|proxy statement|toposa|turkana|cross-border raids|eye radio|untitled)\b/i.test(
+        titleEn
+      )
+    ) {
+      continue;
+    }
+
+    const fullContent = contentMatch ? stripHtml(contentMatch[1]) : '';
+    const descContent = descMatch ? stripHtml(descMatch[1]) : '';
+    const bestText = (fullContent.length > descContent.length ? fullContent : descContent).slice(
+      0,
+      2400
+    );
+
+    // Extra relevance filter for Lowara/Xylem search feeds
+    if (
+      brand === 'lowara' &&
+      !/\b(lowara|xylem|hydrovar|ifat|mce|weftec|cornell|roper|evoqua|submersible|borehole|e-sv|e-nsc|e-hm|pump|water|spare parts)\b/i.test(
+        `${titleEn} ${bestText}`
+      )
+    ) {
+      continue;
+    }
+
+    const kind = classifyItemKind(titleEn, bestText, catMatches);
+
+    const hash = crypto.createHash('sha256').update(sourceUrl).digest('hex').slice(0, 16);
+    const safeId = `${brand}_${hash}`;
+
+    items.push({
+      id: safeId,
+      brand,
+      kind,
+      titleEn,
+      excerptEn: bestText || titleEn,
+      exhibitionShowcaseEn: kind === 'exhibition' ? bestText.slice(0, 800) : undefined,
+      sourceUrl,
+      publishedAt: isValidDate ? parsedDate.toISOString() : new Date().toISOString(),
+      year,
+    });
+  }
+
+  return items;
+}
+
+// In-app English -> Arabic translation using MyMemory free endpoint (supports long articles cleanly)
+async function translateTextFree(text: string): Promise<string> {
+  const clean = text.replace(/\s+/g, ' ').trim().slice(0, 3400);
+  if (!clean) return '';
+
+  const chunks: string[] = [];
+  let remaining = clean;
+  while (remaining.length > 0 && chunks.length < 8) {
+    if (remaining.length <= 440) {
+      chunks.push(remaining);
+      break;
+    }
+    let splitAt = remaining.lastIndexOf('. ', 440);
+    if (splitAt < 120) splitAt = remaining.lastIndexOf(' ', 440);
+    if (splitAt < 50) splitAt = 440;
+    chunks.push(remaining.slice(0, splitAt + 1).trim());
+    remaining = remaining.slice(splitAt + 1).trim();
+  }
+
+  const translatedParts: string[] = [];
+  for (const chunk of chunks) {
+    const url = `https://api.mymemory.translated.net/get?q=${encodeURIComponent(chunk)}&langpair=en|ar`;
+    const resp = await fetch(url, { signal: AbortSignal.timeout(10000) });
+    if (!resp.ok) {
+      throw new Error('تعذر الاتصال بخدمة الترجمة حالياً.');
+    }
+    const data = (await resp.json()) as {
+      responseData?: { translatedText?: string };
+    };
+    const part = data.responseData?.translatedText?.trim();
+    if (part) {
+      translatedParts.push(part);
+    }
+  }
+
+  return translatedParts.join(' ');
+}
+
+async function createServer() {
+  const app = express();
+  app.use(express.json({ limit: '4mb' }));
+
+  app.get('/api/health', (_req: Request, res: Response) => {
+    res.json({ ok: true });
+  });
+
+  // Live updates fetcher — fetches real 2026+ RSS feeds with full article content where provided
+  app.post('/api/feed/latest', async (req: Request, res: Response) => {
+    try {
+      const brandFilter = req.body?.brand as 'lowara' | 'weg' | undefined;
+      const existingUrls = new Set<string>(
+        Array.isArray(req.body?.existingUrls)
+          ? req.body.existingUrls.map((u: unknown) => String(u).trim())
+          : []
+      );
+
+      const currentYear = Math.max(2027, new Date().getFullYear());
+      const sources: Array<{ brand: 'lowara' | 'weg'; url: string }> = [];
+      if (!brandFilter || brandFilter === 'weg') {
+        for (let p = 1; p <= 5; p += 1) {
+          sources.push({
+            brand: 'weg',
+            url: p === 1 ? 'https://wegpress.net/feed/' : `https://wegpress.net/feed/?paged=${p}`,
+          });
+        }
+        sources.push({
+          brand: 'weg',
+          url: 'https://wegpress.net/feed/?s=case+study',
+        });
+      }
+      if (!brandFilter || brandFilter === 'lowara') {
+        sources.push(
+          {
+            brand: 'lowara',
+            url: `https://news.google.com/rss/search?q=site:xylem.com+(lowara+OR+IFAT+OR+MCE+OR+WEFTEC+OR+hydrovar+OR+submersible+OR+acquisition+OR+multipack)+(2026+OR+${currentYear})&hl=en-US&gl=US&ceid=US:en`,
+          },
+          {
+            brand: 'lowara',
+            url: `https://news.google.com/rss/search?q=site:xylem.com/en-uk/resources/case-studies/+lowara&hl=en-US&gl=US&ceid=US:en`,
+          },
+          {
+            brand: 'lowara',
+            url: `https://news.google.com/rss/search?q=%22Lowara%22+(2026+OR+${currentYear})&hl=en-US&gl=US&ceid=US:en`,
+          }
+        );
+      }
+
+      const collected: FeedOutputItem[] = [];
+      const seenUrls = new Set<string>();
+      const seenTitles = new Set<string>();
+
+      for (const src of sources) {
+        try {
+          const resp = await fetch(src.url, {
+            headers: {
+              'User-Agent': 'Mozilla/5.0 (compatible; MosaedDistributor/4.0)',
+              Accept: 'application/rss+xml, application/xml, text/xml;q=0.9, */*;q=0.8',
+            },
+            signal: AbortSignal.timeout(12000),
+          });
+          if (!resp.ok) continue;
+          const xml = await resp.text();
+          const parsed = parseRssXml(xml, src.brand);
+          for (const item of parsed) {
+            const normTitle = item.titleEn.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+            if (
+              seenUrls.has(item.sourceUrl) ||
+              existingUrls.has(item.sourceUrl) ||
+              seenTitles.has(`${item.brand}:${normTitle}`)
+            ) {
+              continue;
+            }
+            seenUrls.add(item.sourceUrl);
+            seenTitles.add(`${item.brand}:${normTitle}`);
+            collected.push(item);
+          }
+        } catch (err) {
+          console.warn(
+            `Feed fetch skipped (${src.url}):`,
+            err instanceof Error ? err.message : String(err)
+          );
+        }
+      }
+
+      collected.sort(
+        (a, b) => new Date(b.publishedAt).getTime() - new Date(a.publishedAt).getTime()
+      );
+      res.json({
+        items: collected.slice(0, 60),
+        fetchedCount: collected.length,
+        checkedAt: new Date().toISOString(),
+      });
+    } catch (err) {
+      res.status(500).json({
+        error: err instanceof Error ? err.message : 'تعذر جلب التحديثات حالياً.',
+      });
+    }
+  });
+
+  // In-app article reader — extracts full readable text from allowed manufacturer/press URLs so users NEVER leave the app
+  app.post('/api/article/read', async (req: Request, res: Response) => {
+    try {
+      const rawUrl = String(req.body?.url || '').trim();
+      if (!rawUrl) {
+        res.status(400).json({ error: 'رابط المقال غير متوفر.' });
+        return;
+      }
+      let parsed: URL;
+      try {
+        parsed = new URL(rawUrl);
+      } catch {
+        res.status(400).json({ error: 'رابط المقال غير صالح.' });
+        return;
+      }
+      if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') {
+        res.status(400).json({ error: 'بروتوكول الرابط غير مدعوم.' });
+        return;
+      }
+      if (!isAllowedArticleHost(parsed.hostname)) {
+        res.status(403).json({
+          error: 'يمكن قراءة المقالات من مواقع المصنعين الرسمية فقط.',
+        });
+        return;
+      }
+
+      const resp = await fetch(parsed.toString(), {
+        headers: {
+          'User-Agent':
+            'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36',
+          Accept: 'text/html,application/xhtml+xml;q=0.9,*/*;q=0.8',
+        },
+        signal: AbortSignal.timeout(12000),
+      });
+
+      if (!resp.ok) {
+        res.status(502).json({
+          error: 'المصدر لم يسمح بجلب الصفحة كاملة تلقائياً؛ تم عرض الملخص المتوفر.',
+        });
+        return;
+      }
+
+      const html = await resp.text();
+      const paragraphs = extractArticleParagraphs(html);
+      if (paragraphs.length === 0) {
+        res.status(422).json({
+          error: 'الصفحة تعتمد على عرض تفاعلي؛ يظل الملخص والتفاصيل الأساسية متاحين هنا.',
+        });
+        return;
+      }
+
+      const fullText = paragraphs.join('\n\n').slice(0, 4800);
+      res.json({
+        fullText,
+        paragraphCount: paragraphs.length,
+      });
+    } catch (err) {
+      res.status(500).json({
+        error: err instanceof Error ? err.message : 'تعذر تحميل تفاصيل المقال حالياً.',
+      });
+    }
+  });
+
+  // High-quality compressed PDF downloader strictly from official manufacturer hosts (xylem.com / xylect.com / weg.net)
+  app.get('/api/catalog/download', async (req: Request, res: Response) => {
+    const rawUrl = String(req.query.url || '').trim();
+    const inlineMode = req.query.mode === 'view';
+    if (!rawUrl) {
+      res.status(400).json({ error: 'رابط الملف مفقود.' });
+      return;
+    }
+
+    let parsed: URL;
+    try {
+      parsed = new URL(rawUrl);
+    } catch {
+      res.status(400).json({ error: 'رابط الملف غير صالح.' });
+      return;
+    }
+    if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') {
+      res.status(400).json({ error: 'بروتوكول غير مسموح.' });
+      return;
+    }
+    if (!isAllowedManufacturerHost(parsed.hostname)) {
+      res.status(403).json({
+        error: 'يُسمح بتنزيل المستندات من مواقع المصنعين الرسمية فقط.',
+      });
+      return;
+    }
+
+    const tmpDir = os.tmpdir();
+    const stamp = crypto.randomBytes(6).toString('hex');
+    const inPath = path.join(tmpDir, `mosaed_in_${stamp}.pdf`);
+    const outPath = path.join(tmpDir, `mosaed_out_${stamp}.pdf`);
+
+    try {
+      const resp = await fetch(parsed.toString(), {
+        headers: {
+          'User-Agent': 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)',
+        },
+        signal: AbortSignal.timeout(25000),
+      });
+
+      const contentType = resp.headers.get('content-type') || '';
+      if (!resp.ok || !contentType.toLowerCase().includes('pdf')) {
+        res.status(422).json({
+          error:
+            'هذا الرابط يفتح بوابة اختيار تفاعلية في المصنع وليس ملف PDF مباشراً. اختر الملف PDF المطلوب من البوابة الرسمية.',
+        });
+        return;
+      }
+
+      const rawBuf = Buffer.from(await resp.arrayBuffer());
+      if (rawBuf.length > 40 * 1024 * 1024) {
+        res.status(413).json({ error: 'حجم الملف أكبر من الحد المسموح به للمعالجة السريعة.' });
+        return;
+      }
+
+      const baseFileName = decodeURIComponent(parsed.pathname.split('/').pop() || 'catalog.pdf')
+        .replace(/[^a-zA-Z0-9._-]/g, '_');
+      const safeName = baseFileName.toLowerCase().endsWith('.pdf')
+        ? baseFileName
+        : `${baseFileName}.pdf`;
+
+      let finalBuf = rawBuf;
+      let compressed = false;
+
+      // Compress PDF with Ghostscript /ebook preset (150 dpi, crisp vector text/curves, much smaller size)
+      if (rawBuf.length > 250 * 1024) {
+        await fs.promises.writeFile(inPath, rawBuf);
+        try {
+          await execFileAsync(
+            'gs',
+            [
+              '-sDEVICE=pdfwrite',
+              '-dCompatibilityLevel=1.5',
+              '-dPDFSETTINGS=/ebook',
+              '-dNOPAUSE',
+              '-dQUIET',
+              '-dBATCH',
+              `-sOutputFile=${outPath}`,
+              inPath,
+            ],
+            { timeout: 25000 }
+          );
+          const gsBuf = await fs.promises.readFile(outPath);
+          if (gsBuf.length > 0 && gsBuf.length < rawBuf.length) {
+            finalBuf = gsBuf;
+            compressed = true;
+          }
+        } catch {
+          // Graceful fallback to original high-quality PDF
+        }
+      }
+
+      res.setHeader('Content-Type', 'application/pdf');
+      res.setHeader(
+        'Content-Disposition',
+        `${inlineMode ? 'inline' : 'attachment'}; filename="${safeName}"`
+      );
+      res.setHeader('X-PDF-Compressed', compressed ? 'true' : 'false');
+      res.setHeader('X-Original-Size', String(rawBuf.length));
+      res.setHeader('X-Delivered-Size', String(finalBuf.length));
+      res.send(finalBuf);
+    } catch (err) {
+      res.status(502).json({
+        error: err instanceof Error ? err.message : 'تعذر تنزيل الملف حالياً.',
+      });
+    } finally {
+      await fs.promises.unlink(inPath).catch(() => undefined);
+      await fs.promises.unlink(outPath).catch(() => undefined);
+    }
+  });
+
+  // Auto-discover & archive Lowara official English 50 Hz PDFs (Catalogs, Manuals, Technical Docs)
+  app.get('/api/lowara/catalogs', async (_req: Request, res: Response) => {
+    const discovered: Array<{ titleEn: string; url: string; sourcePage: string }> = [];
+    const seen = new Set<string>();
+
+    const pagesToScan = [
+      'https://www.xylem.com/en-uk/brand/lowara/',
+      'https://www.xylem.com/en-uk/resources/documentation/',
+    ];
+
+    for (const pageUrl of pagesToScan) {
+      try {
+        const resp = await fetch(pageUrl, {
+          headers: { 'User-Agent': 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)' },
+          signal: AbortSignal.timeout(10000),
+        });
+        if (!resp.ok) continue;
+        const html = await resp.text();
+        const matches = html.matchAll(/href="([^"]+\.pdf[^"]*)"/gi);
+        for (const m of matches) {
+          const rawUrl = m[1];
+          // Reject policies, MSDS/SDS, unrelated Xylem brands, 60 Hz / NEMA / US, and non-English PDFs
+          if (
+            /policy|slavery|gender|tax|climate|governance|msds|sds|safety-data|flygt|nicavis|carbovis|miq-|sensor|refractomet|polarimet|60hz|60-hz|60_hz|nema|en-us|115v|460v|575v|north[-_ ]?america|\bul\b|\bcsa\b|spanish|swedish|norwegian|portuguese|german|french|italian|polish|turkish|russian|dutch|finnish|danish|czech|chinese|japanese|arabic|materiali|broschure|materiais|[-_](es|de|fr|it|sv|pt|pl|tr|ru|nl|fi|da|cs|no|zh|ja|ar)\.pdf/i.test(
+              rawUrl
+            )
+          ) {
+            continue;
+          }
+          // Strictly accept ONLY Lowara pump/submersible/motor/drive English PDFs
+          if (
+            !/lowara|e-sv|e-nsc|e-hm|e-sh|e-mp|e-ixp|e-gs|4gs|z6|z8|z10|z12|zr8|l4c|l6w|l8w|l10w|l12w|4os|hydrovar|ecocirc|scuba|domo|diwa|genyo|teknospeed|xylem-lowara/i.test(
+              rawUrl
+            )
+          ) {
+            continue;
+          }
+          const absUrl = rawUrl.startsWith('http') ? rawUrl : `https://www.xylem.com${rawUrl}`;
+          let host = '';
+          try {
+            host = new URL(absUrl).hostname.toLowerCase();
+          } catch {
+            continue;
+          }
+          if (!isAllowedManufacturerHost(host)) continue;
+          if (seen.has(absUrl)) continue;
+          seen.add(absUrl);
+          const fileName = decodeURIComponent(absUrl.split('/').pop() || 'Lowara Document')
+            .replace(/\.pdf.*$/i, '')
+            .replace(/[-_]+/g, ' ')
+            .trim();
+          discovered.push({
+            titleEn: fileName || 'Lowara 50Hz PDF Catalog',
+            url: absUrl,
+            sourcePage: pageUrl,
+          });
+        }
+      } catch {
+        // Ignore transient network errors and still return verified base archive on client
+      }
+    }
+
+    res.json({
+      checkedAt: new Date().toISOString(),
+      discovered: discovered.slice(0, 20),
+    });
+  });
+
+  // Arabic translation endpoint
+  app.post('/api/translate', async (req: Request, res: Response) => {
+    try {
+      const text = String(req.body?.text || '').trim();
+      if (!text) {
+        res.status(400).json({ error: 'لا يوجد نص للترجمة.' });
+        return;
+      }
+      const translatedText = await translateTextFree(text);
+      res.json({ translatedText });
+    } catch (err) {
+      const message = err instanceof Error ? err.message : 'تعذرت الترجمة الفورية الآن.';
+      res.status(502).json({ error: message });
+    }
+  });
+
+  // Arabic Text-to-Speech MP3 audio stream (works reliably inside preview iframes, iPhone Safari & Samsung Chrome)
+  app.get('/api/tts', async (req: Request, res: Response) => {
+    try {
+      const bStart = '(^|[\\s،.؛:()\\[\\]«»"\'–—/\\-])';
+      const bEnd = '(?=$|[\\s،.؛:()\\[\\]«»"\'–—/\\-])';
+      const rawText = String(req.query.text || '')
+        .replace(/[*#_`]/g, '')
+        .replace(/\s+/g, ' ')
+        .trim()
+        .replace(
+          new RegExp(`${bStart}(و|ف)?(ب|ل)?(ال)?تدفق(ها|ه|ات)?${bEnd}`, 'g'),
+          (_m, pre, c = '', p = '', al = '', suf = '') => {
+            const prep = p === 'ب' ? 'بِ' : p === 'ل' ? 'لِ' : p;
+            return `${pre}${c}${prep}${al ? 'التَّدَفُّق' : 'تَدَفُّق'}${suf}`;
+          }
+        )
+        .replace(
+          new RegExp(`${bStart}(و|ف)?(ب|ل)?(ال)?رفع${bEnd}`, 'g'),
+          (_m, pre, c = '', p = '', al = '') => {
+            const prep = p === 'ب' ? 'بِ' : p === 'ل' ? 'لِ' : p;
+            return `${pre}${c}${prep}${al ? 'الرَّفْع' : 'رَفْع'}`;
+          }
+        )
+        .replace(
+          new RegExp(`${bStart}(و|ف)?(ب|ل)?(ال)?قطر(ها|ه)?${bEnd}`, 'g'),
+          (_m, pre, c = '', p = '', al = '', suf = '') => {
+            const prep = p === 'ب' ? 'بِ' : p === 'ل' ? 'لِ' : p;
+            return `${pre}${c}${prep}${al ? 'القُطْر' : 'قُطْر'}${suf}`;
+          }
+        )
+        .slice(0, 260);
+      if (!rawText) {
+        res.status(400).json({ error: 'لا يوجد نص للنطق.' });
+        return;
+      }
+      const lang = /^en$/i.test(String(req.query.lang || '')) ? 'en' : 'ar';
+      const ttsUrl = `https://translate.google.com/translate_tts?ie=UTF-8&tl=${lang}&client=tw-ob&q=${encodeURIComponent(rawText)}`;
+      const resp = await fetch(ttsUrl, {
+        headers: {
+          'User-Agent':
+            'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36',
+        },
+        signal: AbortSignal.timeout(10000),
+      });
+      if (!resp.ok) {
+        res.status(502).json({ error: 'تعذر توليد الصوت حالياً.' });
+        return;
+      }
+      const buf = Buffer.from(await resp.arrayBuffer());
+      res.setHeader('Content-Type', 'audio/mpeg');
+      res.setHeader('Content-Length', String(buf.length));
+      res.setHeader('Cache-Control', 'public, max-age=86400');
+      res.send(buf);
+    } catch (err) {
+      res.status(502).json({
+        error: err instanceof Error ? err.message : 'تعذر تشغيل الصوت حالياً.',
+      });
+    }
+  });
+
+  // On-Demand Medium Summary tailored to the Yemen Market
+  app.post('/api/summarize-yemen', async (req: Request, res: Response) => {
+    try {
+      const { brand, kind, title, content, sourceUrl } = req.body || {};
+      if (!title && !content) {
+        res.status(400).json({ error: 'لا يوجد محتوى للتلخيص.' });
+        return;
+      }
+
+      const ai = getAiClient();
+      const brandLabel = brand === 'lowara' ? 'Lowara (Xylem)' : 'WEG';
+      const kindLabel =
+        kind === 'exhibition'
+          ? 'معرض ومشاركة (ركز على ماذا قدّمت أو عرضت الشركة في المعرض)'
+          : kind === 'product'
+            ? 'منتج أو كتالوج فني'
+            : 'خبر أو تحديث جديد';
+
+      const prompt = `الشركة: ${brandLabel}
+النوع: ${kindLabel}
+العنوان: ${String(title || '').slice(0, 300)}
+المحتوى:
+${String(content || '').slice(0, 5000)}
+رابط المصدر: ${String(sourceUrl || '').slice(0, 400)}`;
+
+      const systemInstruction = `أنت مساعد عملي لموزّع معتمد لمضخات Lowara ومعدات WEG الكهربائية يخدم السوق اليمنية.
+اكتب ملخصاً عربياً متوسط الطول (نحو 90 إلى 140 كلمة) بلغة بسيطة وسهلة ومناسبة للاستماع الصوتي من أول مرة.
+يجب أن يغطي الملخص ثلاث نقاط واضحة في فقرات قصيرة:
+1) الفكرة والغرض الأساسي (وإذا كان معرضاً: ماذا عرضت أو قدّمت الشركة فيه تحديداً).
+2) أبرز الموديلات والأرقام والمميزات المذكورة (أبقِ أسماء الموديلات والأرقام بالإنجليزية كما هي مثل W22 Prime، CFW500، Z6، Z8، L6W، L8W، e-SV، hydrovar X، IE5).
+3) كيف يستفيد الموزع وكيف يمكن تطبيق هذا المنتج أو التحديث عملياً في السوق اليمنية (مثل: الآبار العميقة 6 و8 هنش والزراعة، المباني والفنادق، محطات المياه والتحلية، الطاقة الشمسية وتوفير الكهرباء/الديزل، أو المصانع والمقاولات).
+تجنب المصطلحات المعقدة أو التطويل، وإذا ورد مصطلح فني لا بد منه اشرحه بجملة قصيرة بسيطة مباشرة.`;
+
+      const interaction = await ai.interactions.create({
+        model: 'gemini-helium',
+        input: prompt,
+        system_instruction: systemInstruction,
+        store: false,
+      });
+
+      const summaryAr = (interaction.output_text || '').trim();
+      if (!summaryAr) {
+        throw new Error('لم يصل ملخص كافٍ، يمكنك المحاولة مجدداً.');
+      }
+
+      res.json({ summaryAr });
+    } catch (err) {
+      const message = err instanceof Error ? err.message : 'تعذر إنشاء الملخص حالياً.';
+      res.status(500).json({ error: message });
+    }
+  });
+
+  if (!isProduction) {
+    const { createServer: createViteServer } = await import('vite');
+    const vite = await createViteServer({
+      server: { middlewareMode: true },
+      appType: 'spa',
+    });
+    app.use(vite.middlewares);
+  } else {
+    const distPath = path.resolve(__dirname, 'dist');
+    if (fs.existsSync(distPath)) {
+      app.use(express.static(distPath));
+      app.get('*', (_req, res) => {
+        res.sendFile(path.join(distPath, 'index.html'));
+      });
+    }
+  }
+
+  app.listen(PORT, '0.0.0.0', () => {
+    console.log(`مساعد الموزع يعمل على http://localhost:${PORT}`);
+  });
+}
+
+createServer().catch((err) => {
+  console.error('Failed to start server:', err);
+  process.exit(1);
+});

@@ -1,0 +1,316 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Core primitives
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isOptString(data, key, maxLen) {
+      return !(key in data) || (data[key] is string && data[key].size() <= maxLen);
+    }
+
+    function isOptBool(data, key) {
+      return !(key in data) || (data[key] is bool);
+    }
+
+    function isOptNumber(data, key) {
+      return !(key in data) || (data[key] is int || data[key] is float);
+    }
+
+    function isValidUserProfile(data, userId) {
+      return data.keys().hasAll(['ownerId', 'displayName', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'displayName', 'appEmail', 'pinHash', 'seededVersion', 'lastNewsSyncAt', 'createdAt', 'updatedAt'])
+        && data.ownerId is string && data.ownerId == userId
+        && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 120
+        && isOptString(data, 'appEmail', 200)
+        && isOptString(data, 'pinHash', 128)
+        && isOptString(data, 'seededVersion', 32)
+        && isOptString(data, 'lastNewsSyncAt', 64)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidCompany(data, userId) {
+      return data.keys().hasAll(['ownerId', 'name', 'domain', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'name', 'domain', 'websiteUrl', 'rssUrl', 'colorHex', 'description', 'createdAt', 'updatedAt'])
+        && data.ownerId is string && data.ownerId == userId
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 80
+        && data.domain is string && data.domain.size() >= 3 && data.domain.size() <= 120
+        && isOptString(data, 'websiteUrl', 300)
+        && isOptString(data, 'rssUrl', 400)
+        && (!( 'colorHex' in data ) || (data.colorHex is string && data.colorHex.size() == 7 && data.colorHex.matches('^#[0-9a-fA-F]{6}$')))
+        && isOptString(data, 'description', 400)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidMessage(data, userId) {
+      return data.keys().hasAll(['ownerId', 'companyId', 'companyName', 'messageType', 'priority', 'subject', 'summaryAr', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly([
+          'ownerId', 'companyId', 'companyName', 'senderName', 'senderEmail', 'senderDepartment',
+          'messageType', 'priority', 'dueDate', 'subject', 'summaryAr', 'whatTheyWant',
+          'actionRequired', 'amountText', 'invoiceNumber', 'shipmentDate', 'hasDiscrepancy',
+          'discrepancyNote', 'invoiceItems', 'draftReplyEn', 'isRead', 'isSample',
+          'sourceType', 'createdAt', 'updatedAt'
+        ])
+        && data.ownerId is string && data.ownerId == userId
+        && isValidId(data.companyId)
+        && data.companyName is string && data.companyName.size() >= 1 && data.companyName.size() <= 80
+        && isOptString(data, 'senderName', 120)
+        && isOptString(data, 'senderEmail', 200)
+        && isOptString(data, 'senderDepartment', 120)
+        && data.messageType in ['sales', 'engineering', 'shipping', 'pricing', 'account']
+        && data.priority in ['urgent', 'high', 'normal']
+        && isOptString(data, 'dueDate', 64)
+        && data.subject is string && data.subject.size() >= 1 && data.subject.size() <= 300
+        && data.summaryAr is string && data.summaryAr.size() >= 1 && data.summaryAr.size() <= 4000
+        && isOptString(data, 'whatTheyWant', 1200)
+        && isOptString(data, 'actionRequired', 1200)
+        && isOptString(data, 'amountText', 120)
+        && isOptString(data, 'invoiceNumber', 120)
+        && isOptString(data, 'shipmentDate', 64)
+        && isOptBool(data, 'hasDiscrepancy')
+        && isOptString(data, 'discrepancyNote', 1000)
+        && (!( 'invoiceItems' in data ) || (data.invoiceItems is list && data.invoiceItems.size() <= 40 && (data.invoiceItems.size() == 0 || data.invoiceItems[0] is map)))
+        && isOptString(data, 'draftReplyEn', 6000)
+        && isOptBool(data, 'isRead')
+        && isOptBool(data, 'isSample')
+        && (!( 'sourceType' in data ) || data.sourceType in ['forwarded_email', 'manual_paste', 'sample'])
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidProduct(data, userId) {
+      return data.keys().hasAll(['ownerId', 'companyId', 'companyName', 'modelName', 'specsSummaryAr', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly([
+          'ownerId', 'companyId', 'companyName', 'modelName', 'category', 'applicationAr',
+          'specsSummaryAr', 'flowHeadRange', 'powerEfficiency', 'material', 'differentiatorAr',
+          'imageUrl', 'sourceUrl', 'year', 'createdAt', 'updatedAt'
+        ])
+        && data.ownerId is string && data.ownerId == userId
+        && isValidId(data.companyId)
+        && data.companyName is string && data.companyName.size() >= 1 && data.companyName.size() <= 80
+        && data.modelName is string && data.modelName.size() >= 1 && data.modelName.size() <= 120
+        && isOptString(data, 'category', 120)
+        && isOptString(data, 'applicationAr', 1200)
+        && data.specsSummaryAr is string && data.specsSummaryAr.size() >= 1 && data.specsSummaryAr.size() <= 2000
+        && isOptString(data, 'flowHeadRange', 200)
+        && isOptString(data, 'powerEfficiency', 200)
+        && isOptString(data, 'material', 200)
+        && isOptString(data, 'differentiatorAr', 1200)
+        && isOptString(data, 'imageUrl', 500)
+        && isOptString(data, 'sourceUrl', 500)
+        && isOptNumber(data, 'year')
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidProject(data, userId) {
+      return data.keys().hasAll(['ownerId', 'companyId', 'companyName', 'titleAr', 'resultAr', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly([
+          'ownerId', 'companyId', 'companyName', 'titleAr', 'location', 'problemAr',
+          'productsUsed', 'resultAr', 'salesPitchAr', 'sourceUrl', 'year', 'createdAt', 'updatedAt'
+        ])
+        && data.ownerId is string && data.ownerId == userId
+        && isValidId(data.companyId)
+        && data.companyName is string && data.companyName.size() >= 1 && data.companyName.size() <= 80
+        && data.titleAr is string && data.titleAr.size() >= 1 && data.titleAr.size() <= 200
+        && isOptString(data, 'location', 160)
+        && isOptString(data, 'problemAr', 1000)
+        && isOptString(data, 'productsUsed', 500)
+        && data.resultAr is string && data.resultAr.size() >= 1 && data.resultAr.size() <= 1200
+        && isOptString(data, 'salesPitchAr', 800)
+        && isOptString(data, 'sourceUrl', 500)
+        && isOptNumber(data, 'year')
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidLibraryItem(data, userId) {
+      return data.keys().hasAll(['ownerId', 'fileName', 'companyName', 'summaryAr', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly([
+          'ownerId', 'fileName', 'mimeType', 'fileSizeBytes', 'companyId', 'companyName',
+          'summaryAr', 'tags', 'thumbnailDataUrl', 'localBlobKey', 'sourceType', 'dateLabel',
+          'createdAt', 'updatedAt'
+        ])
+        && data.ownerId is string && data.ownerId == userId
+        && data.fileName is string && data.fileName.size() >= 1 && data.fileName.size() <= 240
+        && isOptString(data, 'mimeType', 120)
+        && isOptNumber(data, 'fileSizeBytes')
+        && isOptString(data, 'companyId', 128)
+        && data.companyName is string && data.companyName.size() >= 1 && data.companyName.size() <= 80
+        && data.summaryAr is string && data.summaryAr.size() >= 1 && data.summaryAr.size() <= 3000
+        && (!( 'tags' in data ) || (data.tags is list && data.tags.size() <= 10 && (data.tags.size() == 0 || data.tags[0] is string)))
+        && isOptString(data, 'thumbnailDataUrl', 65000)
+        && isOptString(data, 'localBlobKey', 160)
+        && (!( 'sourceType' in data ) || data.sourceType in ['upload', 'camera', 'email_attachment', 'reference'])
+        && isOptString(data, 'dateLabel', 64)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidNewsItem(data, userId) {
+      return data.keys().hasAll(['ownerId', 'companyId', 'companyName', 'category', 'titleAr', 'summaryAr', 'sourceUrl', 'year', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly([
+          'ownerId', 'companyId', 'companyName', 'category', 'titleAr', 'titleEn',
+          'summaryAr', 'sourceUrl', 'publishedAt', 'year', 'isRead', 'createdAt', 'updatedAt'
+        ])
+        && data.ownerId is string && data.ownerId == userId
+        && isValidId(data.companyId)
+        && data.companyName is string && data.companyName.size() >= 1 && data.companyName.size() <= 80
+        && data.category in ['products', 'projects', 'coatings', 'awards', 'exhibitions', 'investments', 'other']
+        && data.titleAr is string && data.titleAr.size() >= 1 && data.titleAr.size() <= 240
+        && isOptString(data, 'titleEn', 300)
+        && data.summaryAr is string && data.summaryAr.size() >= 1 && data.summaryAr.size() <= 4000
+        && data.sourceUrl is string && data.sourceUrl.size() >= 1 && data.sourceUrl.size() <= 500
+        && isOptString(data, 'publishedAt', 64)
+        && (data.year is int || data.year is float) && data.year >= 2026
+        && isOptBool(data, 'isRead')
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // User profile document
+    match /users/{userId} {
+      allow get: if isValidId(userId) && isOwner(userId);
+      allow list: if false;
+      allow create: if isValidId(userId) && isOwner(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(userId) && isOwner(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'appEmail', 'pinHash', 'seededVersion', 'lastNewsSyncAt', 'updatedAt']);
+      allow delete: if isValidId(userId) && isOwner(userId);
+
+      // Companies subcollection
+      match /companies/{companyId} {
+        allow get: if isValidId(userId) && isValidId(companyId) && isOwner(userId);
+        allow list: if isOwner(userId) && resource.data.ownerId == request.auth.uid;
+        allow create: if isValidId(userId) && isValidId(companyId) && isOwner(userId)
+          && isValidCompany(incoming(), userId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+        allow update: if isValidId(userId) && isValidId(companyId) && isOwner(userId)
+          && isValidCompany(incoming(), userId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'domain', 'websiteUrl', 'rssUrl', 'colorHex', 'description', 'updatedAt']);
+        allow delete: if isValidId(userId) && isValidId(companyId) && isOwner(userId);
+      }
+
+      // Messages subcollection
+      match /messages/{messageId} {
+        allow get: if isValidId(userId) && isValidId(messageId) && isOwner(userId);
+        allow list: if isOwner(userId) && resource.data.ownerId == request.auth.uid;
+        allow create: if isValidId(userId) && isValidId(messageId) && isOwner(userId)
+          && isValidMessage(incoming(), userId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+        allow update: if isValidId(userId) && isValidId(messageId) && isOwner(userId)
+          && isValidMessage(incoming(), userId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly(['draftReplyEn', 'isRead', 'priority', 'dueDate', 'summaryAr', 'updatedAt']);
+        allow delete: if isValidId(userId) && isValidId(messageId) && isOwner(userId);
+      }
+
+      // Products subcollection
+      match /products/{productId} {
+        allow get: if isValidId(userId) && isValidId(productId) && isOwner(userId);
+        allow list: if isOwner(userId) && resource.data.ownerId == request.auth.uid;
+        allow create: if isValidId(userId) && isValidId(productId) && isOwner(userId)
+          && isValidProduct(incoming(), userId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+        allow update: if isValidId(userId) && isValidId(productId) && isOwner(userId)
+          && isValidProduct(incoming(), userId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly(['modelName', 'category', 'applicationAr', 'specsSummaryAr', 'flowHeadRange', 'powerEfficiency', 'material', 'differentiatorAr', 'imageUrl', 'sourceUrl', 'year', 'updatedAt']);
+        allow delete: if isValidId(userId) && isValidId(productId) && isOwner(userId);
+      }
+
+      // Projects subcollection
+      match /projects/{projectId} {
+        allow get: if isValidId(userId) && isValidId(projectId) && isOwner(userId);
+        allow list: if isOwner(userId) && resource.data.ownerId == request.auth.uid;
+        allow create: if isValidId(userId) && isValidId(projectId) && isOwner(userId)
+          && isValidProject(incoming(), userId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+        allow update: if isValidId(userId) && isValidId(projectId) && isOwner(userId)
+          && isValidProject(incoming(), userId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly(['titleAr', 'location', 'problemAr', 'productsUsed', 'resultAr', 'salesPitchAr', 'sourceUrl', 'year', 'updatedAt']);
+        allow delete: if isValidId(userId) && isValidId(projectId) && isOwner(userId);
+      }
+
+      // Library index subcollection
+      match /library/{itemId} {
+        allow get: if isValidId(userId) && isValidId(itemId) && isOwner(userId);
+        allow list: if isOwner(userId) && resource.data.ownerId == request.auth.uid;
+        allow create: if isValidId(userId) && isValidId(itemId) && isOwner(userId)
+          && isValidLibraryItem(incoming(), userId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+        allow update: if isValidId(userId) && isValidId(itemId) && isOwner(userId)
+          && isValidLibraryItem(incoming(), userId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly(['fileName', 'companyId', 'companyName', 'summaryAr', 'tags', 'dateLabel', 'localBlobKey', 'updatedAt']);
+        allow delete: if isValidId(userId) && isValidId(itemId) && isOwner(userId);
+      }
+
+      // News alerts subcollection (2026+ only)
+      match /news/{newsId} {
+        allow get: if isValidId(userId) && isValidId(newsId) && isOwner(userId);
+        allow list: if isOwner(userId) && resource.data.ownerId == request.auth.uid;
+        allow create: if isValidId(userId) && isValidId(newsId) && isOwner(userId)
+          && isValidNewsItem(incoming(), userId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+        allow update: if isValidId(userId) && isValidId(newsId) && isOwner(userId)
+          && isValidNewsItem(incoming(), userId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly(['isRead', 'category', 'summaryAr', 'updatedAt']);
+        allow delete: if isValidId(userId) && isValidId(newsId) && isOwner(userId);
+      }
+    }
+  }
+}
