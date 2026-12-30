@@ -194,6 +194,61 @@ service cloud.firestore {
         && data.updatedAt is timestamp;
     }
 
+    function isValidFeedItem(data, userId) {
+      return data.keys().hasAll(['ownerId', 'brand', 'kind', 'titleEn', 'excerptEn', 'sourceUrl', 'publishedAt', 'year', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly([
+          'ownerId', 'brand', 'kind', 'titleAr', 'titleEn', 'excerptAr', 'excerptEn',
+          'fullTextEn', 'exhibitionLocation', 'exhibitionShowcaseAr', 'exhibitionShowcaseEn',
+          'keySpecsAr', 'yemenSummaryAr', 'translatedAr', 'sourceUrl', 'publishedAt',
+          'year', 'imageUrl', 'createdAt', 'updatedAt'
+        ])
+        && data.ownerId is string && data.ownerId == userId
+        && data.brand in ['lowara', 'weg']
+        && data.kind in ['product', 'exhibition', 'news', 'case_study']
+        && isOptString(data, 'titleAr', 300)
+        && data.titleEn is string && data.titleEn.size() >= 1 && data.titleEn.size() <= 300
+        && isOptString(data, 'excerptAr', 3000)
+        && data.excerptEn is string && data.excerptEn.size() >= 1 && data.excerptEn.size() <= 3000
+        && isOptString(data, 'fullTextEn', 16000)
+        && isOptString(data, 'exhibitionLocation', 200)
+        && isOptString(data, 'exhibitionShowcaseAr', 1500)
+        && isOptString(data, 'exhibitionShowcaseEn', 1500)
+        && isOptString(data, 'keySpecsAr', 1000)
+        && isOptString(data, 'yemenSummaryAr', 4000)
+        && isOptString(data, 'translatedAr', 16000)
+        && data.sourceUrl is string && data.sourceUrl.size() >= 1 && data.sourceUrl.size() <= 600
+        && data.publishedAt is string && data.publishedAt.size() >= 4 && data.publishedAt.size() <= 64
+        && (data.year is int || data.year is float) && data.year >= 2026
+        && isOptString(data, 'imageUrl', 600)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidCatalogNote(data, userId) {
+      return data.keys().hasAll(['ownerId', 'brand', 'titleAr', 'titleEn', 'series', 'url', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly([
+          'ownerId', 'brand', 'category', 'titleAr', 'titleEn', 'series',
+          'descriptionAr', 'descriptionEn', 'url', 'formatLabel', 'archivedAt',
+          'isAutoDiscovered', 'yemenSummaryAr', 'translatedAr', 'createdAt', 'updatedAt'
+        ])
+        && data.ownerId is string && data.ownerId == userId
+        && data.brand in ['lowara', 'weg']
+        && (!( 'category' in data ) || data.category in ['submersible_pumps', 'submersible_motors', 'surface_pumps', 'drives_motors', 'selection'])
+        && data.titleAr is string && data.titleAr.size() >= 1 && data.titleAr.size() <= 300
+        && data.titleEn is string && data.titleEn.size() >= 1 && data.titleEn.size() <= 300
+        && data.series is string && data.series.size() >= 1 && data.series.size() <= 120
+        && isOptString(data, 'descriptionAr', 2000)
+        && isOptString(data, 'descriptionEn', 2000)
+        && data.url is string && data.url.size() >= 1 && data.url.size() <= 600
+        && isOptString(data, 'formatLabel', 80)
+        && isOptString(data, 'archivedAt', 64)
+        && isOptBool(data, 'isAutoDiscovered')
+        && isOptString(data, 'yemenSummaryAr', 4000)
+        && isOptString(data, 'translatedAr', 8000)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
     // User profile document
     match /users/{userId} {
       allow get: if isValidId(userId) && isOwner(userId);
@@ -310,6 +365,40 @@ service cloud.firestore {
           && incoming().updatedAt == request.time
           && incoming().diff(existing()).affectedKeys().hasOnly(['isRead', 'category', 'summaryAr', 'updatedAt']);
         allow delete: if isValidId(userId) && isValidId(newsId) && isOwner(userId);
+      }
+
+      // Synced 2026+ feed items and enrichments
+      match /feedItems/{itemId} {
+        allow get: if isValidId(userId) && isValidId(itemId) && isOwner(userId);
+        allow list: if isOwner(userId) && resource.data.ownerId == request.auth.uid;
+        allow create: if isValidId(userId) && isValidId(itemId) && isOwner(userId)
+          && isValidFeedItem(incoming(), userId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+        allow update: if isValidId(userId) && isValidId(itemId) && isOwner(userId)
+          && isValidFeedItem(incoming(), userId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly(['titleAr', 'excerptAr', 'fullTextEn', 'yemenSummaryAr', 'translatedAr', 'updatedAt']);
+        allow delete: if isValidId(userId) && isValidId(itemId) && isOwner(userId);
+      }
+
+      // Synced official catalog notes, translations, and auto-discovered PDFs
+      match /catalogNotes/{catalogId} {
+        allow get: if isValidId(userId) && isValidId(catalogId) && isOwner(userId);
+        allow list: if isOwner(userId) && resource.data.ownerId == request.auth.uid;
+        allow create: if isValidId(userId) && isValidId(catalogId) && isOwner(userId)
+          && isValidCatalogNote(incoming(), userId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+        allow update: if isValidId(userId) && isValidId(catalogId) && isOwner(userId)
+          && isValidCatalogNote(incoming(), userId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly(['titleAr', 'descriptionAr', 'yemenSummaryAr', 'translatedAr', 'updatedAt']);
+        allow delete: if isValidId(userId) && isValidId(catalogId) && isOwner(userId);
       }
     }
   }

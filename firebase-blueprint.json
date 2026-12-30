@@ -153,6 +153,58 @@
         "updatedAt": { "type": "string", "format": "date-time" }
       },
       "required": ["ownerId", "companyId", "companyName", "category", "titleAr", "summaryAr", "sourceUrl", "year", "createdAt", "updatedAt"]
+    },
+    "FeedRecord": {
+      "title": "FeedRecord",
+      "description": "Synced Lowara and WEG 2026+ feed item, case study, and in-app enrichment (full text, Arabic translation, Yemen summary)",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "brand": { "type": "string", "enum": ["lowara", "weg"] },
+        "kind": { "type": "string", "enum": ["product", "exhibition", "news", "case_study"] },
+        "titleAr": { "type": "string", "maxLength": 300 },
+        "titleEn": { "type": "string", "minLength": 1, "maxLength": 300 },
+        "excerptAr": { "type": "string", "maxLength": 3000 },
+        "excerptEn": { "type": "string", "minLength": 1, "maxLength": 3000 },
+        "fullTextEn": { "type": "string", "maxLength": 16000 },
+        "exhibitionLocation": { "type": "string", "maxLength": 200 },
+        "exhibitionShowcaseAr": { "type": "string", "maxLength": 1500 },
+        "exhibitionShowcaseEn": { "type": "string", "maxLength": 1500 },
+        "keySpecsAr": { "type": "string", "maxLength": 1000 },
+        "yemenSummaryAr": { "type": "string", "maxLength": 4000 },
+        "translatedAr": { "type": "string", "maxLength": 16000 },
+        "sourceUrl": { "type": "string", "minLength": 1, "maxLength": 600 },
+        "publishedAt": { "type": "string", "minLength": 4, "maxLength": 64 },
+        "year": { "type": "number" },
+        "imageUrl": { "type": "string", "maxLength": 600 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "brand", "kind", "titleEn", "excerptEn", "sourceUrl", "publishedAt", "year", "createdAt", "updatedAt"]
+    },
+    "CatalogNote": {
+      "title": "CatalogNote",
+      "description": "Synced Lowara and WEG official catalog metadata, Arabic translation, and Yemen summary",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "brand": { "type": "string", "enum": ["lowara", "weg"] },
+        "category": { "type": "string", "enum": ["submersible_pumps", "submersible_motors", "surface_pumps", "drives_motors", "selection"] },
+        "titleAr": { "type": "string", "minLength": 1, "maxLength": 300 },
+        "titleEn": { "type": "string", "minLength": 1, "maxLength": 300 },
+        "series": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "descriptionAr": { "type": "string", "maxLength": 2000 },
+        "descriptionEn": { "type": "string", "maxLength": 2000 },
+        "url": { "type": "string", "minLength": 1, "maxLength": 600 },
+        "formatLabel": { "type": "string", "maxLength": 80 },
+        "archivedAt": { "type": "string", "maxLength": 64 },
+        "isAutoDiscovered": { "type": "boolean" },
+        "yemenSummaryAr": { "type": "string", "maxLength": 4000 },
+        "translatedAr": { "type": "string", "maxLength": 8000 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "brand", "titleAr", "titleEn", "series", "url", "createdAt", "updatedAt"]
     }
   },
   "firestore": {
@@ -183,6 +235,14 @@
     "/users/{userId}/news/{newsId}": {
       "schema": { "$ref": "#/entities/NewsItem" },
       "description": "2026+ RSS and weekly monitored news alerts"
+    },
+    "/users/{userId}/feedItems/{itemId}": {
+      "schema": { "$ref": "#/entities/FeedRecord" },
+      "description": "Owner-only synced 2026+ feed items, translations, and Yemen market summaries"
+    },
+    "/users/{userId}/catalogNotes/{catalogId}": {
+      "schema": { "$ref": "#/entities/CatalogNote" },
+      "description": "Owner-only synced catalog translations, Yemen summaries, and auto-discovered PDFs"
     }
   }
 }
