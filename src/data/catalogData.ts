@@ -1070,7 +1070,7 @@ export const INITIAL_LOWARA_CATALOGS: LowaraCatalogItem[] = [
 
 // ========================================================================
 // Official WEG 50 Hz (IEC) — ENGLISH ONLY (Catalog + Manual + Technical)
-// Source: weg.net ONLY
+// Source: direct verified PDFs from static.weg.net CDN (HTTP 200)
 // ========================================================================
 export const INITIAL_WEG_CATALOGS: LowaraCatalogItem[] = [
   {
@@ -1078,14 +1078,14 @@ export const INITIAL_WEG_CATALOGS: LowaraCatalogItem[] = [
     brand: 'weg',
     category: 'drives_motors',
     titleAr: 'كتالوج ومانول وفني مغير السرعة WEG CFW500 (إنجليزي · 50 Hz)',
-    titleEn: 'WEG CFW500 Variable Speed Drive — 50 Hz IEC (EN: Catalog, Manual & Technical)',
+    titleEn: 'WEG CFW500 Variable Speed Drive — 50 Hz IEC (EN: Catalog & Technical PDF)',
     series: 'CFW500 · 50 Hz',
     descriptionAr:
-      'الكتالوج ومانول البرمجة والتركيب والمواصفات الفنية بالإنجليزية لمغير السرعة CFW500 (380–480 فولت / 50 هرتز IEC، 0.18–132 كيلوواط) مع نظام Pump Genius للمضخات.',
+      'الكتالوج الرسمي والمواصفات الفنية المباشرة بصيغة PDF بالإنجليزية لمغير السرعة CFW500 (380–480 فولت / 50 هرتز IEC، 0.18–132 كيلوواط) مع نظام Pump Genius للمضخات.',
     descriptionEn:
-      'Official English IEC catalog, programming/installation manual, and technical data for WEG CFW500 VFDs (380–480 V / 50 Hz, 0.18–132 kW) with built-in Pump Genius and SoftPLC.',
-    url: 'https://www.weg.net/catalog/weg/GB/en/',
-    formatLabel: 'EN · 50 Hz · كتالوج/مانول/فني',
+      'Official English IEC PDF catalog and technical data for WEG CFW500 VFDs (380–480 V / 50 Hz, 0.18–132 kW) with built-in Pump Genius and SoftPLC.',
+    url: 'https://static.weg.net/medias/downloadcenter/h3d/h0f/WEG-CFW500-50036259-en.pdf',
+    formatLabel: 'PDF رسمي · EN · 50 Hz',
     archivedAt: '2026',
   },
   {
@@ -1093,74 +1093,104 @@ export const INITIAL_WEG_CATALOGS: LowaraCatalogItem[] = [
     brand: 'weg',
     category: 'drives_motors',
     titleAr: 'كتالوج ومانول وفني محركات WEG W22 / W22 Prime (إنجليزي · 50 Hz)',
-    titleEn: 'WEG W22 & W22 Prime Three-Phase Motors — 50 Hz IEC (EN: Catalog, Manual & Technical)',
+    titleEn: 'WEG W22 Three-Phase Motors — 50 Hz IEC (EN: Catalog PDF)',
     series: 'W22 / W22 Prime · 50 Hz',
     descriptionAr:
-      'الكتالوج والمانول والبيانات الفنية بالإنجليزية لمحركات IEC ثلاثية الطور 400 فولت / 50 هرتز (مقاسات 63–355، IE3/IE4/IE5) للأجواء الحارة والخدمة الشاقة.',
+      'الكتالوج الرسمي المباشر بصيغة PDF بالإنجليزية لمحركات IEC ثلاثية الطور 400 فولت / 50 هرتز (مقاسات 63–355، IE3/IE4/IE5) للأجواء الحارة والخدمة الشاقة.',
     descriptionEn:
-      'Official English IEC 50 Hz catalog, installation manual, and technical sheets for WEG W22 cast-iron motors (400 V / 50 Hz, frames 63–355, IE3/IE4/IE5).',
-    url: 'https://www.weg.net/institutional/GB/en/',
-    formatLabel: 'EN · 50 Hz · كتالوج/مانول/فني',
+      'Official English IEC 50 Hz PDF catalog and technical sheets for WEG W22 cast-iron motors (400 V / 50 Hz, frames 63–355, IE3/IE4/IE5).',
+    url: 'https://static.weg.net/medias/downloadcenter/h19/hb3/WEG-WMO-W22-50024206-en.pdf',
+    formatLabel: 'PDF رسمي · EN · 50 Hz',
     archivedAt: '2026',
   },
   {
     id: 'cat_weg_ssw900_50hz',
     brand: 'weg',
     category: 'drives_motors',
-    titleAr: 'كتالوج ومانول وفني البدء الناعم WEG SSW900 (إنجليزي · 50 Hz)',
-    titleEn: 'WEG SSW900 Digital Soft-Starter — 50 Hz IEC (EN: Catalog, Manual & Technical)',
+    titleAr: 'دليل المستخدم الرسمي لأجهزة البدء الناعم WEG SSW900 (إنجليزي · 50 Hz)',
+    titleEn: 'WEG SSW900 Digital Soft-Starter — User Manual (EN PDF)',
     series: 'SSW900 · 50 Hz',
     descriptionAr:
-      'الكتالوج ومانول التشغيل والمواصفات الفنية بالإنجليزية لأجهزة البدء الناعم (10–1400 أمبير / 50 هرتز IEC) مع حماية مضخات المياه ومنع المطرقة المائية.',
+      'مانول التشغيل والتركيب المباشر بصيغة PDF بالإنجليزية لأجهزة البدء الناعم (10–1400 أمبير / 50 هرتز IEC) مع حماية مضخات المياه ومنع المطرقة المائية.',
     descriptionEn:
-      'Official English IEC catalog, user manual, and technical specs for WEG SSW900 soft-starters (10–1,400 A, 50 Hz) with built-in bypass and pump control.',
-    url: 'https://www.weg.net/catalog/weg/GB/en/',
-    formatLabel: 'EN · 50 Hz · كتالوج/مانول/فني',
+      'Official English user manual PDF for WEG SSW900 soft-starters (10–1,400 A, 50 Hz) covering installation, wiring, built-in bypass, and pump control.',
+    url: 'https://static.weg.net/medias/downloadcenter/h5b/h25/WEG-SSW900-user-manual-10005616165-en.pdf',
+    formatLabel: 'PDF رسمي · EN · 50 Hz',
     archivedAt: '2026',
   },
   {
-    id: 'cat_weg_cfw11_cfw900_50hz',
+    id: 'cat_weg_cfw11_50hz',
     brand: 'weg',
     category: 'drives_motors',
-    titleAr: 'كتالوج مغيرات القدرات الكبيرة WEG CFW11 و CFW900 (إنجليزي · 50 Hz)',
-    titleEn: 'WEG CFW11 & CFW900 High-Power Drives — 50 Hz IEC (EN: Catalog & Manual)',
-    series: 'CFW11 / CFW900 · 50 Hz',
+    titleAr: 'كتالوج مغيرات القدرات الكبيرة WEG CFW11 (إنجليزي · 50 Hz)',
+    titleEn: 'WEG CFW11 High-Power Variable Speed Drive — Brochure (EN PDF)',
+    series: 'CFW11 · 50 Hz',
     descriptionAr:
-      'حلول مغير السرعة الصناعي للقدرات الكبيرة والمصانع ومحطات المياه الكبرى بنظام 380–480 فولت / 50 هرتز مع شاشات برمجة متقدمة وتحكم بالشبكات.',
+      'البروشور والكتالوج المباشر بصيغة PDF لحلول مغير السرعة الصناعي للقدرات الكبيرة والمصانع ومحطات المياه بنظام 380–480 فولت / 50 هرتز.',
     descriptionEn:
-      'Official English IEC documentation for WEG CFW11 and CFW900 advanced variable frequency drives targeting large pumps, compressors, and heavy industrial automation.',
-    url: 'https://www.weg.net/catalog/weg/GB/en/',
-    formatLabel: 'EN · 50 Hz · صناعي',
+      'Official English brochure PDF for WEG CFW11 advanced variable frequency drives targeting large pumps, compressors, and heavy industrial automation.',
+    url: 'https://static.weg.net/medias/downloadcenter/h6e/hb9/WEG-CFW11-brochure-50019076-en.pdf',
+    formatLabel: 'PDF رسمي · EN · 50 Hz',
     archivedAt: '2026',
   },
   {
-    id: 'cat_weg_w51_w80_50hz',
+    id: 'cat_weg_cfw900_apps_50hz',
     brand: 'weg',
     category: 'drives_motors',
-    titleAr: 'كتالوج محركات الخدمة الشاقة W51 HD و W80 AXgen (إنجليزي · 50 Hz)',
-    titleEn: 'WEG W51 HD & W80 AXgen Industrial Motors — 50 Hz IEC (EN: Technical & Catalog)',
-    series: 'W51 HD / W80 AXgen',
+    titleAr: 'دليل تطبيقات المضخات والصناعة لمغير السرعة WEG CFW900 (إنجليزي · PDF)',
+    titleEn: 'WEG CFW900 Applications & Pump Genius Guide (EN PDF)',
+    series: 'CFW900 · Pump Genius',
     descriptionAr:
-      'محركات الخدمة الشاقة W51 HD للمشاريع الصناعية الكبرى والمحرك المدمج W80 AXgen ذو التصميم الخفيف والموفر للمساحة والكهرباء.',
+      'الدليل الرسمي المباشر لتطبيقات مغير السرعة CFW900 بما يشمل وظائف Pump Genius للمضخات، التحكم المتجهي، والاتصالات الصناعية.',
     descriptionEn:
-      'Official English technical catalog for WEG W51 HD severe-duty industrial motors and compact axial-flux W80 AXgen motors engineered for modern energy systems.',
-    url: 'https://www.weg.net/institutional/GB/en/',
-    formatLabel: 'EN · 50 Hz · فني',
+      'Official English applications guide PDF for WEG CFW900 drives including Pump Genius multi-pump control, PLC functions, and automation features.',
+    url: 'https://static.weg.net/medias/downloadcenter/hdf/h64/WEG-CFW900-applications-guide-10012822013-en.pdf',
+    formatLabel: 'PDF رسمي · EN · 50 Hz',
     archivedAt: '2026',
   },
   {
-    id: 'cat_weg_download_center_50hz',
+    id: 'cat_weg_w51_hd_50hz',
+    brand: 'weg',
+    category: 'drives_motors',
+    titleAr: 'كتالوج محركات الخدمة الشاقة WEG W51 HD (إنجليزي · PDF)',
+    titleEn: 'WEG W51 HD Severe-Duty Industrial Motors — Brochure (EN PDF)',
+    series: 'W51 HD · 50 Hz',
+    descriptionAr:
+      'البروشور الرسمي المباشر بصيغة PDF لمحركات الخدمة الشاقة W51 HD المخصصة للمشاريع الصناعية الكبرى والمحطات ذات التشغيل المتواصل.',
+    descriptionEn:
+      'Official English brochure PDF for WEG W51 HD severe-duty industrial motors engineered for demanding continuous-duty installations.',
+    url: 'https://static.weg.net/medias/downloadcenter/hec/h2a/WEG-WMO-W51-HD-electric-motor-50118395-brochure-english-web.pdf',
+    formatLabel: 'PDF رسمي · EN · 50 Hz',
+    archivedAt: '2026',
+  },
+  {
+    id: 'cat_weg_w80_axgen_50hz',
     brand: 'weg',
     category: 'selection',
-    titleAr: 'مركز الكتالوجات والمانول والفني الرسمي لمصنع WEG (إنجليزي · 50 Hz)',
-    titleEn: 'WEG Official Download Center — English IEC 50 Hz Docs',
-    series: 'مركز المصنع الرسمي',
+    titleAr: 'كتالوج المحركات المدمجة WEG W80 AXgen (إنجليزي · PDF)',
+    titleEn: 'WEG W80 AXgen Compact Axial-Flux Motors — Brochure (EN PDF)',
+    series: 'W80 AXgen',
     descriptionAr:
-      'بوابة التحميل الرسمية المباشرة من مصنع WEG لتنزيل الكتالوجات والمانول وملفات المواصفات الفنية PDF بالإنجليزية وبنظام 50 هرتز IEC.',
+      'البروشور الرسمي المباشر بصيغة PDF للمحرك المدمج W80 AXgen ذي التصميم الخفيف والكثافة العالية للقدرة وتوفير المساحة والطاقة.',
     descriptionEn:
-      'Official WEG manufacturer download portal for English IEC 50 Hz catalogs, manuals, and technical datasheets directly from weg.net.',
-    url: 'https://www.weg.net/institutional/GB/en/',
-    formatLabel: 'EN · weg.net · 50 Hz',
+      'Official English brochure PDF for compact axial-flux WEG W80 AXgen permanent magnet motors engineered for high power density and energy efficiency.',
+    url: 'https://static.weg.net/medias/downloadcenter/hd0/hb8/WEG-WMO-W80_Axgen-50143348-brochure-english-web.pdf',
+    formatLabel: 'PDF رسمي · EN · W80',
+    archivedAt: '2026',
+  },
+  {
+    id: 'cat_weg_w80_axgen_manual',
+    brand: 'weg',
+    category: 'selection',
+    titleAr: 'دليل التركيب والتشغيل لمحركات WEG W80 AXgen (إنجليزي · PDF)',
+    titleEn: 'WEG W80 AXgen Installation & Operation Manual (EN PDF)',
+    series: 'W80 AXgen · مانول',
+    descriptionAr:
+      'الدليل الرسمي المباشر للتركيب والتشغيل والصيانة لمحركات W80 AXgen من خادم التحميل السريع لمصنع WEG.',
+    descriptionEn:
+      'Official English installation, operation, and maintenance manual PDF for WEG W80 AXgen motors hosted on WEG static CDN.',
+    url: 'https://static.weg.net/medias/downloadcenter/hdc/h34/WEG-WMO-W80AXgen-50168900-en.pdf',
+    formatLabel: 'PDF رسمي · مانول EN',
     archivedAt: '2026',
   },
 ];

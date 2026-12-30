@@ -35,7 +35,7 @@ const STORAGE_KEYS = {
   guideSeen: 'mosaed_v1_guide_seen',
   feed: 'mosaed_v9_feed_items',
   lowaraCatalogs: 'mosaed_v7_lowara_catalogs_50hz_en',
-  wegCatalogs: 'mosaed_v7_weg_catalogs_50hz_en',
+  wegCatalogs: 'mosaed_v8_weg_catalogs_static_pdf',
   catalogSync: 'mosaed_v7_lowara_catalog_sync_50hz_en',
   feedSync: 'mosaed_v9_last_feed_sync',
 };
