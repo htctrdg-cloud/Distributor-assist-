@@ -275,7 +275,7 @@ export const BrandView: React.FC<BrandViewProps> = ({
     { key: 'exhibition', label: 'المعارض', count: counts.exhibition },
     { key: 'news', label: 'الأخبار', count: counts.news },
     { key: 'case_study', label: 'الحالات والنشرات', count: counts.case_study },
-    { key: 'overview', label: brand === 'lowara' ? 'عن زايلم وبرانداتها' : 'عن مصنع ويج' },
+    { key: 'overview', label: brand === 'lowara' ? 'زايلم وعلاماتها التجارية' : 'عن مصنع ويج' },
   ];
 
   const getEntryIcon = (entry: ShowcaseEntry) => {
