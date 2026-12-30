@@ -36,7 +36,7 @@ export const NewUpdatesModal: React.FC<NewUpdatesModalProps> = ({
       aria-labelledby="new-updates-title"
     >
       <div
-        className="w-full max-w-lg max-h-[86dvh] rounded-3xl bg-white border border-slate-200 shadow-[0_24px_60px_rgba(7,25,41,0.32)] overflow-hidden flex flex-col"
+        className="w-full max-w-lg max-h-[86dvh] min-h-0 rounded-3xl bg-white border border-slate-200 shadow-[0_24px_60px_rgba(7,25,41,0.32)] overflow-hidden flex flex-col"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Top Accent Header */}
@@ -71,7 +71,7 @@ export const NewUpdatesModal: React.FC<NewUpdatesModalProps> = ({
         </div>
 
         {/* Scrollable Updates List */}
-        <div className="p-3.5 space-y-2.5 overflow-y-auto flex-1">
+        <div className="p-3.5 space-y-2.5 overflow-y-auto flex-1 min-h-0 overscroll-contain">
           {items.map((item) => {
             const isLowara = item.brand === 'lowara';
             const brandColor = isLowara ? '#0085AD' : '#0064A6';

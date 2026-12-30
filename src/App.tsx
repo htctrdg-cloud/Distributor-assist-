@@ -18,6 +18,7 @@ import { BrandView } from './components/BrandView';
 import { NewUpdatesModal } from './components/NewUpdatesModal';
 import { AppGuideModal } from './components/AppGuideModal';
 import { useOnlineStatus } from './hooks/useOnlineStatus';
+import { usePWAInstall } from './hooks/usePWAInstall';
 import { isJsonResponse } from './lib/staticFallback';
 import {
   INITIAL_FEED_ITEMS,
@@ -164,6 +165,7 @@ function hydrateCatalogList(
 
 function AppContent() {
   const isOnline = useOnlineStatus();
+  const pwa = usePWAInstall();
   const [hasEntered, setHasEntered] = useState<boolean>(() => {
     try {
       return sessionStorage.getItem(STORAGE_KEYS.entered) === '1';
@@ -534,8 +536,18 @@ function AppContent() {
     );
   }
 
+  const installBannerVisible =
+    !guideOpen &&
+    !updatesModalOpen &&
+    !pwa.isStandalone &&
+    !pwa.isInstalled &&
+    !pwa.bannerDismissed &&
+    !pwa.showSuccessModal &&
+    !pwa.showIOSGuide &&
+    (pwa.isInstallable || pwa.isIOS);
+
   return (
-    <div className="min-h-dvh-safe bg-[#EDF1F5] text-[#0B2545] flex flex-col">
+    <div className="min-h-dvh-safe overflow-x-clip bg-[#EDF1F5] text-[#0B2545] flex flex-col">
       {/* Compact Sticky Executive Header */}
       <header className="sticky top-0 z-30 bg-white/95 backdrop-blur-sm border-b border-slate-200 pt-safe">
         <div className="mx-auto max-w-5xl px-3.5 sm:px-5 min-h-[62px] py-2 flex items-center justify-between gap-2">
@@ -608,7 +620,11 @@ function AppContent() {
       )}
 
       {/* Main Content */}
-      <main className="flex-1 mx-auto w-full max-w-5xl px-3 sm:px-5 py-4 sm:py-6 pb-safe">
+      <main
+        className={`flex-1 mx-auto w-full max-w-5xl px-3 sm:px-5 py-4 sm:py-6 ${
+          installBannerVisible ? 'pb-28' : 'pb-safe'
+        }`}
+      >
         {activeSelection === null ? (
           <div className="space-y-4 sm:space-y-5">
             {/* Compact agency title strip */}

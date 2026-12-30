@@ -428,7 +428,7 @@ export const AppGuideModal: React.FC<AppGuideModalProps> = ({
       onClick={onClose}
     >
       <div
-        className="guide-modal w-full max-w-md sm:max-w-lg max-h-[90dvh] rounded-3xl bg-white border border-slate-200 shadow-[0_24px_70px_rgba(7,25,41,0.45)] overflow-hidden flex flex-col"
+        className="guide-modal w-full max-w-md sm:max-w-lg max-h-[90dvh] min-h-0 rounded-3xl bg-white border border-slate-200 shadow-[0_24px_70px_rgba(7,25,41,0.45)] overflow-hidden flex flex-col"
         onClick={(e) => e.stopPropagation()}
         onTouchStart={handleTouchStart}
         onTouchEnd={handleTouchEnd}
@@ -458,7 +458,7 @@ export const AppGuideModal: React.FC<AppGuideModalProps> = ({
         </div>
 
         {/* Slide Copy */}
-        <div key={`copy-${current.id}`} className="guide-slide-enter p-4 sm:p-5 overflow-y-auto flex-1 space-y-3">
+        <div key={`copy-${current.id}`} className="guide-slide-enter p-4 sm:p-5 overflow-y-auto flex-1 min-h-0 overscroll-contain space-y-3">
           <div className="space-y-1.5 text-right">
             <h2 id="app-guide-title" className="text-lg sm:text-xl font-bold text-[#0B2545] leading-snug">
               {current.title}

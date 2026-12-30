@@ -30,6 +30,7 @@ interface ItemDetailStageProps {
   accentColor: string;
   index: number;
   total: number;
+  layoutMode?: 'page' | 'split' | 'modal';
   onPrev: () => void;
   onNext: () => void;
   onUpdateItem: (id: string, patch: Partial<FeedItem>) => void;
@@ -43,6 +44,7 @@ export const ItemDetailStage: React.FC<ItemDetailStageProps> = ({
   accentColor,
   index,
   total,
+  layoutMode = 'page',
   onPrev,
   onNext,
   onUpdateItem,
@@ -265,10 +267,24 @@ export const ItemDetailStage: React.FC<ItemDetailStageProps> = ({
 
   const progressPct = total > 0 ? Math.round(((index + 1) / total) * 100) : 0;
 
+  const articleSizeClass =
+    layoutMode === 'modal'
+      ? 'max-h-[88dvh] min-h-0'
+      : layoutMode === 'split'
+        ? 'h-full min-h-0'
+        : '';
+
+  const bodyScrollClass =
+    layoutMode === 'page'
+      ? 'p-4 sm:p-5 space-y-3.5'
+      : 'p-4 sm:p-5 overflow-y-auto flex-1 min-h-0 overscroll-contain space-y-3.5';
+
   return (
-    <article className="rounded-3xl bg-white border border-slate-200 overflow-hidden shadow-[0_8px_28px_rgba(11,37,69,0.08)] flex flex-col max-h-full">
+    <article
+      className={`rounded-3xl bg-white border border-slate-200 overflow-hidden shadow-[0_8px_28px_rgba(11,37,69,0.08)] flex flex-col ${articleSizeClass}`}
+    >
       {/* Slim progress indicator bar */}
-      <div className="h-1 w-full bg-slate-100">
+      <div className="h-1 w-full bg-slate-100 shrink-0">
         <div
           className="h-full transition-all duration-300"
           style={{ width: `${progressPct}%`, backgroundColor: accentColor }}
@@ -321,8 +337,8 @@ export const ItemDetailStage: React.FC<ItemDetailStageProps> = ({
         </div>
       </div>
 
-      {/* Scrollable internal reading body */}
-      <div className="p-4 sm:p-5 overflow-y-auto flex-1 space-y-3.5">
+      {/* Reading body (full natural flow on mobile page, internal scroll in split-pane / modal) */}
+      <div className={bodyScrollClass}>
         {feedItem?.imageUrl && (
           <div className="aspect-[16/8] sm:aspect-[21/9] w-full rounded-2xl bg-slate-100 overflow-hidden">
             <img

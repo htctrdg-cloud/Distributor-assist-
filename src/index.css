@@ -19,6 +19,7 @@
 @layer base {
   html {
     font-size: 16.5px;
+    overscroll-behavior-y: none;
   }
 
   @media (min-width: 640px) {
@@ -33,9 +34,13 @@
     background-color: #F4F6F9;
     color: #0F172A;
     font-family: "IBM Plex Sans Arabic", system-ui, -apple-system, sans-serif;
-    overflow-x: hidden;
     overscroll-behavior-y: none;
     -webkit-tap-highlight-color: transparent;
+  }
+
+  body {
+    overflow-x: clip;
+    min-height: 100dvh;
   }
 
   h1, h2, h3 {

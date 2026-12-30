@@ -141,6 +141,7 @@ export const BrandView: React.FC<BrandViewProps> = ({
   const [sheetOpen, setSheetOpen] = useState(false);
 
   const touchStartXRef = useRef<number | null>(null);
+  const touchStartYRef = useRef<number | null>(null);
   const meta = BRAND_META[brand];
   const portfolio = COMPANY_PORTFOLIOS[brand];
 
@@ -254,13 +255,21 @@ export const BrandView: React.FC<BrandViewProps> = ({
 
   const handleTouchStart = (e: React.TouchEvent) => {
     touchStartXRef.current = e.touches[0].clientX;
+    touchStartYRef.current = e.touches[0].clientY;
   };
 
   const handleTouchEnd = (e: React.TouchEvent) => {
-    if (touchStartXRef.current === null || entries.length <= 1) return;
+    if (touchStartXRef.current === null || touchStartYRef.current === null || entries.length <= 1) {
+      touchStartXRef.current = null;
+      touchStartYRef.current = null;
+      return;
+    }
     const dx = e.changedTouches[0].clientX - touchStartXRef.current;
+    const dy = e.changedTouches[0].clientY - touchStartYRef.current;
     touchStartXRef.current = null;
-    if (Math.abs(dx) < 55) return;
+    touchStartYRef.current = null;
+    // Only treat as horizontal card flip when horizontal gesture clearly dominates vertical scroll
+    if (Math.abs(dx) < 60 || Math.abs(dx) < Math.abs(dy) * 1.4) return;
     if (dx > 0) {
       handleNext();
     } else {
@@ -609,8 +618,8 @@ export const BrandView: React.FC<BrandViewProps> = ({
         <>
           {/* ========== DESKTOP (lg+): Executive Master-Detail Split Stage ========== */}
           <div className="hidden lg:grid lg:grid-cols-12 gap-4 items-stretch lg:h-[calc(100dvh-230px)] lg:min-h-[540px]">
-            <aside className="lg:col-span-5 rounded-3xl bg-white border border-slate-200 p-3 flex flex-col overflow-hidden shadow-[0_2px_10px_rgba(11,37,69,0.04)]">
-              <div className="px-2 pb-2.5 border-b border-slate-100 flex items-center justify-between text-xs">
+            <aside className="lg:col-span-5 rounded-3xl bg-white border border-slate-200 p-3 flex flex-col min-h-0 overflow-hidden shadow-[0_2px_10px_rgba(11,37,69,0.04)]">
+              <div className="px-2 pb-2.5 border-b border-slate-100 flex items-center justify-between text-xs shrink-0">
                 <span className="font-bold text-[#0B2545]">
                   فهرس {tabs.find((t) => t.key === activeTab)?.label}
                 </span>
@@ -621,7 +630,7 @@ export const BrandView: React.FC<BrandViewProps> = ({
                 </span>
               </div>
 
-              <div className="mt-2 space-y-1.5 overflow-y-auto flex-1 pr-0.5">
+              <div className="mt-2 space-y-1.5 overflow-y-auto flex-1 min-h-0 overscroll-contain pr-0.5">
                 {entries.map((entry, idx) => {
                   const active = idx === safeIndex;
                   const Icon = getEntryIcon(entry);
@@ -679,6 +688,7 @@ export const BrandView: React.FC<BrandViewProps> = ({
                   accentColor={meta.primaryColor}
                   index={safeIndex}
                   total={entries.length}
+                  layoutMode="split"
                   onPrev={handlePrev}
                   onNext={handleNext}
                   onUpdateItem={onUpdateItem}
@@ -695,7 +705,6 @@ export const BrandView: React.FC<BrandViewProps> = ({
                 <div
                   onTouchStart={handleTouchStart}
                   onTouchEnd={handleTouchEnd}
-                  className="select-none"
                 >
                   <ItemDetailStage
                     entry={activeEntry}
@@ -703,6 +712,7 @@ export const BrandView: React.FC<BrandViewProps> = ({
                     accentColor={meta.primaryColor}
                     index={safeIndex}
                     total={entries.length}
+                    layoutMode="page"
                     onPrev={handlePrev}
                     onNext={handleNext}
                     onUpdateItem={onUpdateItem}
@@ -807,7 +817,7 @@ export const BrandView: React.FC<BrandViewProps> = ({
                 onClick={() => setSheetOpen(false)}
               >
                 <div
-                  className="w-full max-w-xl max-h-[88dvh] flex flex-col"
+                  className="w-full max-w-xl flex flex-col min-h-0"
                   onClick={(e) => e.stopPropagation()}
                 >
                   <ItemDetailStage
@@ -816,6 +826,7 @@ export const BrandView: React.FC<BrandViewProps> = ({
                     accentColor={meta.primaryColor}
                     index={safeIndex}
                     total={entries.length}
+                    layoutMode="modal"
                     onPrev={handlePrev}
                     onNext={handleNext}
                     onUpdateItem={onUpdateItem}

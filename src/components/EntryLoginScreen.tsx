@@ -16,7 +16,7 @@ export const EntryLoginScreen: React.FC<EntryLoginScreenProps> = ({
   wegImage,
 }) => {
   return (
-    <div className="min-h-dvh-safe bg-[#071929] text-white flex flex-col justify-between relative overflow-hidden">
+    <div className="min-h-dvh-safe bg-[#071929] text-white flex flex-col justify-between relative overflow-x-clip">
       {/* Subtle architectural gradient ambiance inspired by Lowara Cerulean & WEG CFW500 Slate */}
       <div
         aria-hidden="true"
