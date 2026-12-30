@@ -6,6 +6,7 @@ import {
   BookOpen,
   Briefcase,
   Cloud,
+  HelpCircle,
   LogOut,
   Newspaper,
   Package,
@@ -26,6 +27,7 @@ import { PWAInstallPrompt } from './components/PWAInstallPrompt';
 import { EntryLoginScreen } from './components/EntryLoginScreen';
 import { BrandView } from './components/BrandView';
 import { NewUpdatesModal } from './components/NewUpdatesModal';
+import { AppGuideModal } from './components/AppGuideModal';
 import { useOnlineStatus } from './hooks/useOnlineStatus';
 import {
   INITIAL_FEED_ITEMS,
@@ -39,6 +41,7 @@ import type { BrandId, BrandTabKey, FeedItem, LowaraCatalogItem } from './types/
 
 const STORAGE_KEYS = {
   entered: 'mosaed_v3_entered_session',
+  guideSeen: 'mosaed_v1_guide_seen',
   feed: 'mosaed_v9_feed_items',
   lowaraCatalogs: 'mosaed_v7_lowara_catalogs_50hz_en',
   wegCatalogs: 'mosaed_v7_weg_catalogs_50hz_en',
@@ -206,6 +209,7 @@ function AppContent() {
   const [notice, setNotice] = useState('');
   const [newArrivals, setNewArrivals] = useState<FeedItem[]>([]);
   const [updatesModalOpen, setUpdatesModalOpen] = useState(false);
+  const [guideOpen, setGuideOpen] = useState(false);
   const [cloudUser, setCloudUser] = useState<User | null>(null);
   const [authReady, setAuthReady] = useState(false);
   const [cloudBusy, setCloudBusy] = useState(false);
@@ -641,13 +645,48 @@ function AppContent() {
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
+  const markGuideSeen = useCallback(() => {
+    try {
+      localStorage.setItem(STORAGE_KEYS.guideSeen, '1');
+    } catch {
+      // ignore storage errors
+    }
+    setGuideOpen(false);
+  }, []);
+
+  // Show the animated app guide automatically once on first entry
+  useEffect(() => {
+    if (!hasEntered) return;
+    try {
+      if (localStorage.getItem(STORAGE_KEYS.guideSeen) !== '1') {
+        const timer = window.setTimeout(() => setGuideOpen(true), 350);
+        return () => window.clearTimeout(timer);
+      }
+    } catch {
+      // ignore storage errors
+    }
+  }, [hasEntered]);
+
   if (!hasEntered) {
     return (
-      <EntryLoginScreen
-        onEnter={handleEnter}
-        lowaraImage={LOWARA_HERO_IMG}
-        wegImage={WEG_VFD_IMG}
-      />
+      <>
+        <EntryLoginScreen
+          onEnter={handleEnter}
+          onOpenGuide={() => setGuideOpen(true)}
+          lowaraImage={LOWARA_HERO_IMG}
+          wegImage={WEG_VFD_IMG}
+        />
+        <AppGuideModal
+          open={guideOpen}
+          onClose={markGuideSeen}
+          onStart={() => {
+            markGuideSeen();
+            handleEnter();
+          }}
+          lowaraImage={LOWARA_HERO_IMG}
+          wegImage={WEG_VFD_IMG}
+        />
+      </>
     );
   }
 
@@ -695,6 +734,15 @@ function AppContent() {
               </button>
             )}
             <PWAInstallPrompt />
+            <button
+              type="button"
+              onClick={() => setGuideOpen(true)}
+              className="min-h-[40px] min-w-[40px] inline-flex items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-600 hover:text-[#0085AD] hover:bg-slate-50 cursor-pointer"
+              aria-label="دليل التطبيق"
+              title="دليل التطبيق"
+            >
+              <HelpCircle className="w-4 h-4" />
+            </button>
             <button
               type="button"
               onClick={() => void handleToggleCloudAuth()}
@@ -1045,6 +1093,14 @@ function AppContent() {
           setUpdatesModalOpen(false);
           setNewArrivals([]);
         }}
+      />
+
+      <AppGuideModal
+        open={guideOpen}
+        onClose={markGuideSeen}
+        onStart={markGuideSeen}
+        lowaraImage={LOWARA_HERO_IMG}
+        wegImage={WEG_VFD_IMG}
       />
     </div>
   );

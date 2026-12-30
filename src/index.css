@@ -90,3 +90,95 @@
   background: rgba(11, 37, 69, 0.28);
   border-radius: 9999px;
 }
+
+@keyframes guideBackdropIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes guideModalIn {
+  from { opacity: 0; transform: translateY(18px) scale(0.97); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+@keyframes guideSlideIn {
+  from { opacity: 0; transform: translateX(-18px); }
+  to { opacity: 1; transform: translateX(0); }
+}
+
+@keyframes guideFloat {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-6px); }
+}
+
+@keyframes guideRadar {
+  0% { transform: scale(0.85); opacity: 0.7; }
+  100% { transform: scale(1.65); opacity: 0; }
+}
+
+@keyframes guideWave {
+  0%, 100% { transform: scaleY(0.35); }
+  50% { transform: scaleY(1); }
+}
+
+@keyframes guideShimmer {
+  0% { transform: translateX(100%); }
+  100% { transform: translateX(-100%); }
+}
+
+@keyframes guideDrop {
+  0%, 100% { transform: translateY(-2px); }
+  50% { transform: translateY(3px); }
+}
+
+.guide-backdrop {
+  animation: guideBackdropIn 0.28s ease-out both;
+}
+
+.guide-modal {
+  animation: guideModalIn 0.36s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.guide-slide-enter {
+  animation: guideSlideIn 0.38s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.guide-float {
+  animation: guideFloat 3.4s ease-in-out infinite;
+}
+
+.guide-float-delayed {
+  animation: guideFloat 3.4s ease-in-out 0.6s infinite;
+}
+
+.guide-radar {
+  animation: guideRadar 2.1s ease-out infinite;
+}
+
+.guide-radar-delayed {
+  animation: guideRadar 2.1s ease-out 0.9s infinite;
+}
+
+.guide-drop {
+  animation: guideDrop 1.8s ease-in-out infinite;
+}
+
+.guide-wave-bar {
+  transform-origin: center;
+  animation: guideWave 1.1s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .guide-backdrop,
+  .guide-modal,
+  .guide-slide-enter,
+  .guide-float,
+  .guide-float-delayed,
+  .guide-radar,
+  .guide-radar-delayed,
+  .guide-drop,
+  .guide-wave-bar {
+    animation: none !important;
+  }
+}
+

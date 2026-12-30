@@ -1,15 +1,17 @@
 import React from 'react';
-import { ArrowLeft, ShieldCheck } from 'lucide-react';
+import { ArrowLeft, BookOpen, ShieldCheck } from 'lucide-react';
 import { PWAInstallPrompt } from './PWAInstallPrompt';
 
 interface EntryLoginScreenProps {
   onEnter: () => void;
+  onOpenGuide?: () => void;
   lowaraImage: string;
   wegImage: string;
 }
 
 export const EntryLoginScreen: React.FC<EntryLoginScreenProps> = ({
   onEnter,
+  onOpenGuide,
   lowaraImage,
   wegImage,
 }) => {
@@ -107,7 +109,7 @@ export const EntryLoginScreen: React.FC<EntryLoginScreenProps> = ({
             </div>
 
             {/* Primary Entry CTA */}
-            <div className="pt-5 max-w-md mx-auto">
+            <div className="pt-5 max-w-md mx-auto space-y-2.5">
               <button
                 type="button"
                 onClick={onEnter}
@@ -116,6 +118,17 @@ export const EntryLoginScreen: React.FC<EntryLoginScreenProps> = ({
                 <span>تسجيل دخول الموزع</span>
                 <ArrowLeft className="w-5 h-5 transition-transform duration-200 group-hover:-translate-x-1" />
               </button>
+
+              {onOpenGuide && (
+                <button
+                  type="button"
+                  onClick={onOpenGuide}
+                  className="w-full min-h-[44px] inline-flex items-center justify-center gap-2 rounded-2xl bg-white/10 hover:bg-white/16 border border-white/20 px-4 py-2.5 text-sm font-semibold text-[#D6F5FF] transition-colors cursor-pointer"
+                >
+                  <BookOpen className="w-4 h-4 shrink-0" />
+                  <span>دليل التطبيق السريع</span>
+                </button>
+              )}
             </div>
           </div>
         </div>
