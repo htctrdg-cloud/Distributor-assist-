@@ -1,5 +1,5 @@
-// Reliable Arabic audio playback via /api/tts MP3 stream (works in iframes, iOS Safari & Android Chrome)
-// with graceful fallback to browser speechSynthesis when offline.
+// Reliable Arabic/English audio playback via /api/tts MP3 stream (works in iframes, iOS Safari & Android Chrome)
+// with chunk retry and chunked browser speechSynthesis fallback when offline or on static hosting.
 
 export interface SpeechState {
   activeId: string | null;
@@ -62,45 +62,52 @@ export function normalizeArabicPronunciation(text: string): string {
   const bStart = '(^|[\\s،.؛:()\\[\\]«»"\'–—/\\-])';
   const bEnd = '(?=$|[\\s،.؛:()\\[\\]«»"\'–—/\\-])';
 
-  return (
-    text
-      // تَدَفُّق (ضم الفاء)
-      .replace(
-        new RegExp(`${bStart}(و|ف)?(ب|ل)?(ال)?تدفق(ها|ه|ات)?${bEnd}`, 'g'),
-        (_m, pre, c = '', p = '', al = '', suf = '') => {
-          const prefix = al ? `${c}${p === 'ب' ? 'بِ' : p === 'ل' ? 'لِ' : p}التَّدَفُّق` : `${c}${p === 'ب' ? 'بِ' : p === 'ل' ? 'لِ' : p}تَدَفُّق`;
-          return `${pre}${prefix}${suf}`;
-        }
-      )
-      // رَفْع (سكون الفاء - ليس فتحها كالفعل رَفَعَ)
-      .replace(
-        new RegExp(`${bStart}(و|ف)?(ب|ل)?(ال)?رفع${bEnd}`, 'g'),
-        (_m, pre, c = '', p = '', al = '') => {
-          const prep = p === 'ب' ? 'بِ' : p === 'ل' ? 'لِ' : p;
-          return `${pre}${c}${prep}${al ? 'الرَّفْع' : 'رَفْع'}`;
-        }
-      )
-      // قُطْر (ضم القاف وسكون الطاء - قطر البئر/المضخة وليس دولة قَطَر)
-      .replace(
-        new RegExp(`${bStart}(و|ف)?(ب|ل)?(ال)?قطر(ها|ه)?${bEnd}`, 'g'),
-        (_m, pre, c = '', p = '', al = '', suf = '') => {
-          const prep = p === 'ب' ? 'بِ' : p === 'ل' ? 'لِ' : p;
-          return `${pre}${c}${prep}${al ? 'القُطْر' : 'قُطْر'}${suf}`;
-        }
-      )
-  );
+  return text
+    .replace(
+      new RegExp(`${bStart}(و|ف)?(ب|ل)?(ال)?تدفق(ها|ه|ات)?${bEnd}`, 'g'),
+      (_m, pre, c = '', p = '', al = '', suf = '') => {
+        const prefix = al
+          ? `${c}${p === 'ب' ? 'بِ' : p === 'ل' ? 'لِ' : p}التَّدَفُّق`
+          : `${c}${p === 'ب' ? 'بِ' : p === 'ل' ? 'لِ' : p}تَدَفُّق`;
+        return `${pre}${prefix}${suf}`;
+      }
+    )
+    .replace(
+      new RegExp(`${bStart}(و|ف)?(ب|ل)?(ال)?رفع${bEnd}`, 'g'),
+      (_m, pre, c = '', p = '', al = '') => {
+        const prep = p === 'ب' ? 'بِ' : p === 'ل' ? 'لِ' : p;
+        return `${pre}${c}${prep}${al ? 'الرَّفْع' : 'رَفْع'}`;
+      }
+    )
+    .replace(
+      new RegExp(`${bStart}(و|ف)?(ب|ل)?(ال)?قطر(ها|ه)?${bEnd}`, 'g'),
+      (_m, pre, c = '', p = '', al = '', suf = '') => {
+        const prep = p === 'ب' ? 'بِ' : p === 'ل' ? 'لِ' : p;
+        return `${pre}${c}${prep}${al ? 'القُطْر' : 'قُطْر'}${suf}`;
+      }
+    );
 }
 
-function splitArabicChunks(text: string, maxLen = 165): string[] {
-  const clean = normalizeArabicPronunciation(
-    text.replace(/[*#_`]/g, '').replace(/\s+/g, ' ').trim()
-  );
+function cleanTextForSpeech(text: string): string {
+  return text
+    .replace(/https?:\/\/\S+/gi, ' ')
+    .replace(/[*#_`~|•·]+/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+function detectChunkLang(chunk: string): 'ar' | 'en' {
+  return /[\u0600-\u06FF]/.test(chunk) ? 'ar' : 'en';
+}
+
+function splitSpeechChunks(text: string, maxLen = 115): string[] {
+  const clean = cleanTextForSpeech(text);
   if (!clean) return [];
 
   const chunks: string[] = [];
   let remaining = clean;
 
-  while (remaining.length > 0 && chunks.length < 18) {
+  while (remaining.length > 0 && chunks.length < 24) {
     if (remaining.length <= maxLen) {
       chunks.push(remaining);
       break;
@@ -110,14 +117,14 @@ function splitArabicChunks(text: string, maxLen = 165): string[] {
     const puncts = ['. ', '؟ ', '! ', '؛ ', '، ', ': '];
     for (const p of puncts) {
       const idx = remaining.lastIndexOf(p, maxLen);
-      if (idx > splitAt && idx >= 40) {
+      if (idx > splitAt && idx >= 30) {
         splitAt = idx + p.length - 1;
       }
     }
-    if (splitAt < 40) {
+    if (splitAt < 30) {
       splitAt = remaining.lastIndexOf(' ', maxLen);
     }
-    if (splitAt < 25) {
+    if (splitAt < 20) {
       splitAt = maxLen;
     }
 
@@ -128,38 +135,70 @@ function splitArabicChunks(text: string, maxLen = 165): string[] {
   return chunks.filter(Boolean);
 }
 
-function fallbackBrowserSpeech(id: string, cleanText: string, token: number) {
+// Chunked browser speechSynthesis fallback (avoids Chrome Android silent cutoff on utterances > ~15s)
+function fallbackBrowserSpeech(id: string, chunks: string[], startIndex: number, token: number) {
   if (!isSpeechSynthesisSupported() || token !== playbackToken) {
     if (token === playbackToken) notify(null, 'idle');
     return;
   }
-  try {
-    const utterance = new SpeechSynthesisUtterance(cleanText);
-    utterance.lang = 'ar-SA';
-    utterance.rate = 0.96;
-    const voices = window.speechSynthesis.getVoices();
-    const arVoice =
-      voices.find((v) => v.lang.toLowerCase().startsWith('ar-sa')) ||
-      voices.find((v) => v.lang.toLowerCase().startsWith('ar-')) ||
-      voices.find((v) => v.lang.toLowerCase() === 'ar');
-    if (arVoice) {
-      utterance.voice = arVoice;
-      utterance.lang = arVoice.lang;
-    }
-    utterance.onstart = () => {
-      if (token === playbackToken) notify(id, 'playing');
-    };
-    utterance.onend = () => {
-      if (token === playbackToken) notify(null, 'idle');
-    };
-    utterance.onerror = () => {
-      if (token === playbackToken) notify(null, 'idle');
-    };
-    notify(id, 'playing');
-    window.speechSynthesis.speak(utterance);
-  } catch {
-    if (token === playbackToken) notify(null, 'idle');
+
+  const remaining = chunks.slice(startIndex).filter(Boolean);
+  if (remaining.length === 0) {
+    notify(null, 'idle');
+    return;
   }
+
+  let idx = 0;
+
+  const speakNext = () => {
+    if (token !== playbackToken) return;
+    if (idx >= remaining.length) {
+      notify(null, 'idle');
+      return;
+    }
+
+    const rawChunk = remaining[idx];
+    idx += 1;
+    const chunkLang = detectChunkLang(rawChunk);
+    const spokenChunk = chunkLang === 'ar' ? normalizeArabicPronunciation(rawChunk) : rawChunk;
+
+    try {
+      const utterance = new SpeechSynthesisUtterance(spokenChunk);
+      utterance.lang = chunkLang === 'ar' ? 'ar-SA' : 'en-US';
+      utterance.rate = chunkLang === 'ar' ? 0.96 : 0.98;
+      utterance.volume = 1;
+
+      const voices = window.speechSynthesis.getVoices();
+      const matchedVoice =
+        chunkLang === 'ar'
+          ? voices.find((v) => v.lang.toLowerCase().startsWith('ar-sa')) ||
+            voices.find((v) => v.lang.toLowerCase().startsWith('ar-')) ||
+            voices.find((v) => v.lang.toLowerCase() === 'ar')
+          : voices.find((v) => v.lang.toLowerCase().startsWith('en-gb')) ||
+            voices.find((v) => v.lang.toLowerCase().startsWith('en-'));
+      if (matchedVoice) {
+        utterance.voice = matchedVoice;
+        utterance.lang = matchedVoice.lang;
+      }
+
+      utterance.onstart = () => {
+        if (token === playbackToken) notify(id, 'playing');
+      };
+      utterance.onend = () => {
+        speakNext();
+      };
+      utterance.onerror = () => {
+        if (token === playbackToken) notify(null, 'idle');
+      };
+
+      notify(id, 'playing');
+      window.speechSynthesis.speak(utterance);
+    } catch {
+      if (token === playbackToken) notify(null, 'idle');
+    }
+  };
+
+  speakNext();
 }
 
 export function toggleSpeakArabic(id: string, text: string) {
@@ -170,54 +209,74 @@ export function toggleSpeakArabic(id: string, text: string) {
 
   stopSpeaking();
 
-  const cleanText = text.replace(/[*#_`]/g, '').replace(/\s+/g, ' ').trim();
-  if (!cleanText) return;
+  const chunks = splitSpeechChunks(text, 115);
+  if (chunks.length === 0) return;
 
   const token = ++playbackToken;
-  const chunks = splitArabicChunks(cleanText, 165);
-  if (chunks.length === 0) return;
 
   // Create and kick off Audio immediately inside user click gesture (critical for iOS Safari & Chrome)
   const audio = new Audio();
   audio.preload = 'auto';
+  audio.muted = false;
+  audio.volume = 1;
   currentAudio = audio;
   notify(id, 'loading');
 
   let index = 0;
+  let retriedCurrent = false;
 
-  const playNext = () => {
+  const playChunk = (chunkIdx: number, isRetry: boolean) => {
     if (token !== playbackToken) return;
-    if (index >= chunks.length) {
+    if (chunkIdx >= chunks.length) {
       currentAudio = null;
       notify(null, 'idle');
       return;
     }
-    const chunk = chunks[index];
-    index += 1;
-    audio.src = `/api/tts?text=${encodeURIComponent(chunk)}`;
+
+    const rawChunk = chunks[chunkIdx];
+    const chunkLang = detectChunkLang(rawChunk);
+    const cacheBust = isRetry ? '&retry=1' : '';
+
+    audio.src = `/api/tts?lang=${chunkLang}&text=${encodeURIComponent(rawChunk)}${cacheBust}`;
+
     audio.onplaying = () => {
+      retriedCurrent = false;
       if (token === playbackToken) notify(id, 'playing');
     };
+
     audio.onended = () => {
-      playNext();
+      retriedCurrent = false;
+      index = chunkIdx + 1;
+      playChunk(index, false);
     };
+
     audio.onerror = () => {
       if (token !== playbackToken) return;
-      // Fallback to browser native TTS only if server MP3 audio fails
+      if (!isRetry && !retriedCurrent) {
+        retriedCurrent = true;
+        window.setTimeout(() => playChunk(chunkIdx, true), 250);
+        return;
+      }
       currentAudio = null;
-      fallbackBrowserSpeech(id, chunks.slice(index - 1).join(' '), token);
+      fallbackBrowserSpeech(id, chunks, chunkIdx, token);
     };
+
     const p = audio.play();
     if (p && typeof p.catch === 'function') {
       p.catch(() => {
         if (token !== playbackToken) return;
+        if (!isRetry && !retriedCurrent) {
+          retriedCurrent = true;
+          window.setTimeout(() => playChunk(chunkIdx, true), 250);
+          return;
+        }
         currentAudio = null;
-        fallbackBrowserSpeech(id, chunks.slice(index - 1).join(' '), token);
+        fallbackBrowserSpeech(id, chunks, chunkIdx, token);
       });
     }
   };
 
-  playNext();
+  playChunk(0, false);
 }
 
 interface SpeechRecognitionInstance {

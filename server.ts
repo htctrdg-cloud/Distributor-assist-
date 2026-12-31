@@ -739,55 +739,88 @@ async function createServer() {
     }
   });
 
-  // Arabic Text-to-Speech MP3 audio stream (works reliably inside preview iframes, iPhone Safari & Samsung Chrome)
+  // Arabic/English Text-to-Speech MP3 audio stream (works reliably inside preview iframes, iPhone Safari & Samsung Chrome)
   app.get('/api/tts', async (req: Request, res: Response) => {
     try {
       const bStart = '(^|[\\s،.؛:()\\[\\]«»"\'–—/\\-])';
       const bEnd = '(?=$|[\\s،.؛:()\\[\\]«»"\'–—/\\-])';
-      const rawText = String(req.query.text || '')
-        .replace(/[*#_`]/g, '')
+      const stripped = String(req.query.text || '')
+        .replace(/https?:\/\/\S+/gi, ' ')
+        .replace(/[*#_`~|•·]+/g, ' ')
         .replace(/\s+/g, ' ')
-        .trim()
-        .replace(
-          new RegExp(`${bStart}(و|ف)?(ب|ل)?(ال)?تدفق(ها|ه|ات)?${bEnd}`, 'g'),
-          (_m, pre, c = '', p = '', al = '', suf = '') => {
-            const prep = p === 'ب' ? 'بِ' : p === 'ل' ? 'لِ' : p;
-            return `${pre}${c}${prep}${al ? 'التَّدَفُّق' : 'تَدَفُّق'}${suf}`;
-          }
-        )
-        .replace(
-          new RegExp(`${bStart}(و|ف)?(ب|ل)?(ال)?رفع${bEnd}`, 'g'),
-          (_m, pre, c = '', p = '', al = '') => {
-            const prep = p === 'ب' ? 'بِ' : p === 'ل' ? 'لِ' : p;
-            return `${pre}${c}${prep}${al ? 'الرَّفْع' : 'رَفْع'}`;
-          }
-        )
-        .replace(
-          new RegExp(`${bStart}(و|ف)?(ب|ل)?(ال)?قطر(ها|ه)?${bEnd}`, 'g'),
-          (_m, pre, c = '', p = '', al = '', suf = '') => {
-            const prep = p === 'ب' ? 'بِ' : p === 'ل' ? 'لِ' : p;
-            return `${pre}${c}${prep}${al ? 'القُطْر' : 'قُطْر'}${suf}`;
-          }
-        )
-        .slice(0, 260);
-      if (!rawText) {
+        .trim();
+
+      const hasArabic = /[\u0600-\u06FF]/.test(stripped);
+      const requestedLang = String(req.query.lang || '').toLowerCase();
+      const lang = requestedLang === 'en' || (!requestedLang && !hasArabic) ? 'en' : 'ar';
+
+      const trimAtWord = (str: string, maxChars: number) => {
+        if (str.length <= maxChars) return str;
+        const cut = str.lastIndexOf(' ', maxChars);
+        return (cut >= 40 ? str.slice(0, cut) : str.slice(0, maxChars)).trim();
+      };
+
+      const applyTashkeel = (str: string) =>
+        str
+          .replace(
+            new RegExp(`${bStart}(و|ف)?(ب|ل)?(ال)?تدفق(ها|ه|ات)?${bEnd}`, 'g'),
+            (_m, pre, c = '', p = '', al = '', suf = '') => {
+              const prep = p === 'ب' ? 'بِ' : p === 'ل' ? 'لِ' : p;
+              return `${pre}${c}${prep}${al ? 'التَّدَفُّق' : 'تَدَفُّق'}${suf}`;
+            }
+          )
+          .replace(
+            new RegExp(`${bStart}(و|ف)?(ب|ل)?(ال)?رفع${bEnd}`, 'g'),
+            (_m, pre, c = '', p = '', al = '') => {
+              const prep = p === 'ب' ? 'بِ' : p === 'ل' ? 'لِ' : p;
+              return `${pre}${c}${prep}${al ? 'الرَّفْع' : 'رَفْع'}`;
+            }
+          )
+          .replace(
+            new RegExp(`${bStart}(و|ف)?(ب|ل)?(ال)?قطر(ها|ه)?${bEnd}`, 'g'),
+            (_m, pre, c = '', p = '', al = '', suf = '') => {
+              const prep = p === 'ب' ? 'بِ' : p === 'ل' ? 'لِ' : p;
+              return `${pre}${c}${prep}${al ? 'القُطْر' : 'قُطْر'}${suf}`;
+            }
+          );
+
+      const baseText = trimAtWord(stripped, 150);
+      if (!baseText) {
         res.status(400).json({ error: 'لا يوجد نص للنطق.' });
         return;
       }
-      const lang = /^en$/i.test(String(req.query.lang || '')) ? 'en' : 'ar';
-      const ttsUrl = `https://translate.google.com/translate_tts?ie=UTF-8&tl=${lang}&client=tw-ob&q=${encodeURIComponent(rawText)}`;
-      const resp = await fetch(ttsUrl, {
-        headers: {
-          'User-Agent':
-            'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36',
-        },
-        signal: AbortSignal.timeout(10000),
-      });
-      if (!resp.ok) {
+
+      const primaryText = lang === 'ar' ? applyTashkeel(baseText) : baseText;
+      const fallbackPlainText = trimAtWord(
+        stripped.replace(/[\u064B-\u065F\u0670]/g, ''),
+        125
+      );
+
+      const fetchTtsAudio = async (textToSpeak: string, clientId: 'tw-ob' | 'gtx') => {
+        const ttsUrl = `https://translate.google.com/translate_tts?ie=UTF-8&tl=${lang}&client=${clientId}&q=${encodeURIComponent(textToSpeak)}`;
+        const resp = await fetch(ttsUrl, {
+          headers: {
+            'User-Agent':
+              'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36',
+          },
+          signal: AbortSignal.timeout(10000),
+        });
+        const ct = (resp.headers.get('content-type') || '').toLowerCase();
+        if (!resp.ok || !ct.includes('audio')) return null;
+        const buf = Buffer.from(await resp.arrayBuffer());
+        return buf.length > 200 ? buf : null;
+      };
+
+      const buf =
+        (await fetchTtsAudio(primaryText, 'tw-ob')) ||
+        (await fetchTtsAudio(fallbackPlainText, 'gtx')) ||
+        (await fetchTtsAudio(fallbackPlainText, 'tw-ob'));
+
+      if (!buf) {
         res.status(502).json({ error: 'تعذر توليد الصوت حالياً.' });
         return;
       }
-      const buf = Buffer.from(await resp.arrayBuffer());
+
       res.setHeader('Content-Type', 'audio/mpeg');
       res.setHeader('Content-Length', String(buf.length));
       res.setHeader('Cache-Control', 'public, max-age=86400');
