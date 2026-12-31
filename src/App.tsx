@@ -20,7 +20,11 @@ import { NewUpdatesModal } from './components/NewUpdatesModal';
 import { AppGuideModal } from './components/AppGuideModal';
 import { useOnlineStatus } from './hooks/useOnlineStatus';
 import { usePWAInstall } from './hooks/usePWAInstall';
-import { fetchLatestFeedsClientFallback, isJsonResponse } from './lib/staticFallback';
+import {
+  fetchLatestFeedsClientFallback,
+  fetchSharedLiveFeedsSnapshot,
+  isJsonResponse,
+} from './lib/staticFallback';
 import { purgeAndCheckAppUpdateForRefresh } from './lib/appUpdater';
 import {
   INITIAL_FEED_ITEMS,
@@ -266,22 +270,33 @@ function AppContent() {
     }
     setSyncingCatalogs(true);
     try {
-      const resp = await fetch('/api/lowara/catalogs');
-      if (!resp.ok || !isJsonResponse(resp)) {
-        if (!silent) setNotice('جميع كتالوجات لوارا الرسمية (50 Hz) متاحة ومؤرشفة في القائمة.');
-        return 0;
+      let discovered: Array<{ titleEn: string; url: string; sourcePage: string }> = [];
+      let checkedAt: string | undefined;
+      try {
+        const resp = await fetch('/api/lowara/catalogs');
+        if (resp.ok && isJsonResponse(resp)) {
+          const data = (await resp.json()) as {
+            checkedAt?: string;
+            discovered?: Array<{ titleEn: string; url: string; sourcePage: string }>;
+          };
+          discovered = data.discovered || [];
+          checkedAt = data.checkedAt;
+        }
+      } catch {
+        // Fall through to shared snapshot below
       }
-      const data = (await resp.json()) as {
-        checkedAt?: string;
-        discovered?: Array<{ titleEn: string; url: string; sourcePage: string }>;
-      };
+      if (discovered.length === 0) {
+        const shared = await fetchSharedLiveFeedsSnapshot('lowara');
+        discovered = shared.discoveredCatalogs || [];
+        checkedAt = checkedAt || shared.updatedAt;
+      }
       let added = 0;
       setLowaraCatalogs((prev) => {
-        const result = mergeCatalogs(prev, data.discovered || []);
+        const result = mergeCatalogs(prev, discovered);
         added = result.addedCount;
         return result.merged;
       });
-      setLastCatalogSync(data.checkedAt || new Date().toISOString());
+      setLastCatalogSync(checkedAt || new Date().toISOString());
       if (!silent) {
         setNotice(
           added > 0
@@ -323,8 +338,10 @@ function AppContent() {
       );
       const existingUrlSet = new Set(existingUrls);
 
-      let incomingItems: FeedItem[] = [];
-      let checkedAt: string | undefined;
+      // 1) Always load the centrally synced shared snapshot (/live-feeds.json) so ALL users on ALL devices stay in sync
+      const sharedSnap = await fetchSharedLiveFeedsSnapshot();
+      let liveItems: FeedItem[] = [];
+      let checkedAt: string | undefined = sharedSnap.updatedAt;
       try {
         const resp = await fetch('/api/feed/latest', {
           method: 'POST',
@@ -337,22 +354,29 @@ function AppContent() {
             checkedAt?: string;
             sourcesChecked?: number;
           };
-          incomingItems = data.items || [];
-          checkedAt = data.checkedAt;
-          if (incomingItems.length === 0 && data.sourcesChecked === 0) {
-            incomingItems = await fetchLatestFeedsClientFallback();
+          liveItems = data.items || [];
+          checkedAt = data.checkedAt || checkedAt;
+          if (liveItems.length === 0 && data.sourcesChecked === 0 && sharedSnap.items.length === 0) {
+            liveItems = await fetchLatestFeedsClientFallback();
           }
-        } else {
-          incomingItems = await fetchLatestFeedsClientFallback();
+        } else if (sharedSnap.items.length === 0) {
+          liveItems = await fetchLatestFeedsClientFallback();
           checkedAt = new Date().toISOString();
         }
       } catch {
-        incomingItems = await fetchLatestFeedsClientFallback();
-        checkedAt = new Date().toISOString();
+        if (sharedSnap.items.length === 0) {
+          liveItems = await fetchLatestFeedsClientFallback();
+          checkedAt = new Date().toISOString();
+        }
       }
 
+      const incomingItems = [...sharedSnap.items, ...liveItems];
+      const seenIncoming = new Set<string>();
       const freshItems = incomingItems.filter((it) => {
         const key = `${it.brand}:${it.titleEn.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim()}`;
+        if (seenIncoming.has(key) || seenIncoming.has(it.sourceUrl)) return false;
+        seenIncoming.add(key);
+        seenIncoming.add(it.sourceUrl);
         return !existingUrlSet.has(it.sourceUrl) && !existingTitleKeys.has(key);
       });
 
@@ -421,7 +445,8 @@ function AppContent() {
         );
         const existingUrlSet = new Set(existingUrls);
 
-        let incomingItems: FeedItem[] = [];
+        const sharedSnap = await fetchSharedLiveFeedsSnapshot(brand);
+        let liveItems: FeedItem[] = [];
         try {
           const resp = await fetch('/api/feed/latest', {
             method: 'POST',
@@ -434,19 +459,24 @@ function AppContent() {
               error?: string;
               sourcesChecked?: number;
             };
-            incomingItems = data.items || [];
-            if (incomingItems.length === 0 && data.sourcesChecked === 0) {
-              incomingItems = await fetchLatestFeedsClientFallback(brand);
+            liveItems = data.items || [];
+            if (liveItems.length === 0 && data.sourcesChecked === 0) {
+              liveItems = await fetchLatestFeedsClientFallback(brand);
             }
           } else {
-            incomingItems = await fetchLatestFeedsClientFallback(brand);
+            liveItems = await fetchLatestFeedsClientFallback(brand);
           }
         } catch {
-          incomingItems = await fetchLatestFeedsClientFallback(brand);
+          liveItems = await fetchLatestFeedsClientFallback(brand);
         }
 
+        const incomingItems = [...sharedSnap.items, ...liveItems];
+        const seenIncoming = new Set<string>();
         const newItems = incomingItems.filter((it) => {
           const normTitle = it.titleEn.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+          if (seenIncoming.has(normTitle) || seenIncoming.has(it.sourceUrl)) return false;
+          seenIncoming.add(normTitle);
+          seenIncoming.add(it.sourceUrl);
           return !existingUrlSet.has(it.sourceUrl) && !existingTitleKeys.has(normTitle);
         });
         if (newItems.length > 0) {

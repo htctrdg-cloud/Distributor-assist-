@@ -241,6 +241,44 @@ function hashFeedId(brand: string, url: string): string {
   return `${brand}_${(h1 >>> 0).toString(36)}${(h2 >>> 0).toString(36)}`;
 }
 
+export interface SharedLiveFeedSnapshot {
+  updatedAt?: string;
+  items: FallbackFeedItem[];
+  discoveredCatalogs: Array<{ titleEn: string; url: string; sourcePage: string }>;
+}
+
+export async function fetchSharedLiveFeedsSnapshot(
+  brandFilter?: 'lowara' | 'weg'
+): Promise<SharedLiveFeedSnapshot> {
+  try {
+    const resp = await fetch(`/live-feeds.json?t=${Date.now()}`, {
+      cache: 'no-store',
+      headers: {
+        'Cache-Control': 'no-cache, no-store, must-revalidate',
+        Pragma: 'no-cache',
+      },
+      signal: AbortSignal.timeout(8000),
+    });
+    if (!resp.ok || !isJsonResponse(resp)) {
+      return { items: [], discoveredCatalogs: [] };
+    }
+    const data = (await resp.json()) as {
+      updatedAt?: string;
+      items?: FallbackFeedItem[];
+      discoveredCatalogs?: Array<{ titleEn: string; url: string; sourcePage: string }>;
+    };
+    const items = Array.isArray(data.items)
+      ? data.items.filter((it) => !brandFilter || it.brand === brandFilter)
+      : [];
+    const discoveredCatalogs = Array.isArray(data.discoveredCatalogs)
+      ? data.discoveredCatalogs
+      : [];
+    return { updatedAt: data.updatedAt, items, discoveredCatalogs };
+  } catch {
+    return { items: [], discoveredCatalogs: [] };
+  }
+}
+
 export async function fetchLatestFeedsClientFallback(
   brandFilter?: 'lowara' | 'weg'
 ): Promise<FallbackFeedItem[]> {

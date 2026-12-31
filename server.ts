@@ -1122,6 +1122,7 @@ async function createServer() {
               name === 'sw.js' ||
               name === 'registersw.js' ||
               name === 'version.json' ||
+              name === 'live-feeds.json' ||
               name === 'manifest.webmanifest' ||
               name.startsWith('workbox-')
             ) {

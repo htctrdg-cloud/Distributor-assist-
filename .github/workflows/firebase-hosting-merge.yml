@@ -4,6 +4,8 @@ on:
   push:
     branches:
       - main
+  schedule:
+    - cron: '0 */6 * * *'
   workflow_dispatch:
 
 jobs:
@@ -18,6 +20,9 @@ jobs:
 
       - name: Install dependencies
         run: npm install --legacy-peer-deps --no-audit --no-fund
+
+      - name: Sync official manufacturer feeds for all users
+        run: node scripts/sync-live-feeds.mjs
 
       - name: Build static web app (dist/)
         run: npx vite build

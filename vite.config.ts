@@ -88,8 +88,8 @@ export default defineConfig(() => {
           cleanupOutdatedCaches: true,
           maximumFileSizeToCacheInBytes: 5 * 1024 * 1024,
           globPatterns: ['**/*.{js,css,html,ico,png,svg,jpg,jpeg,woff,woff2}'],
-          globIgnores: ['version.json'],
-          navigateFallbackDenylist: [/^\/api\//, /^\/version\.json/],
+          globIgnores: ['version.json', 'live-feeds.json'],
+          navigateFallbackDenylist: [/^\/api\//, /^\/version\.json/, /^\/live-feeds\.json/],
           runtimeCaching: [
             {
               urlPattern: /^https:\/\/fonts\.googleapis\.com\/.*/i,
