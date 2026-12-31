@@ -29,8 +29,6 @@
       });
       window.addEventListener('appinstalled', function () {
         window.__deferredPWAPrompt = null;
-        window.__pwaJustInstalled = true;
-        window.dispatchEvent(new Event('pwa-app-installed'));
       });
     </script>
   </head>

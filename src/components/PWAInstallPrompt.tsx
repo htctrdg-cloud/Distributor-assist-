@@ -1,12 +1,27 @@
 import React from 'react';
-import { CheckCircle2, Download, PlusSquare, Share, X } from 'lucide-react';
+import { CheckCircle2, Download, Loader2, PlusSquare, Share, X } from 'lucide-react';
 import { usePWAInstall } from '../hooks/usePWAInstall';
 
 export const PWAInstallPrompt: React.FC = () => {
-  const { isInstallable, isStandalone, isInstalled, isIOS, install, openIOSGuide } =
+  const { isInstallable, isInstalling, isStandalone, isInstalled, isIOS, install, openIOSGuide } =
     usePWAInstall();
 
   if (isStandalone || isInstalled) return null;
+
+  if (isInstalling) {
+    return (
+      <button
+        type="button"
+        disabled
+        className="min-h-[34px] sm:min-h-[40px] inline-flex items-center gap-1 sm:gap-1.5 rounded-xl bg-[#006B8C] px-2 sm:px-3 py-1 sm:py-1.5 text-[11px] sm:text-xs font-bold text-white opacity-90 whitespace-nowrap shrink-0 cursor-wait shadow-sm"
+      >
+        <Loader2 className="w-3.5 h-3.5 shrink-0 animate-spin" />
+        <span>جارٍ</span>
+        <span className="hidden sm:inline"> التثبيت</span>
+        <span>...</span>
+      </button>
+    );
+  }
 
   if (isInstallable) {
     return (
@@ -48,6 +63,7 @@ export const PWAInstallOverlays: React.FC<PWAInstallOverlaysProps> = ({
 }) => {
   const {
     isInstallable,
+    isInstalling,
     isStandalone,
     isInstalled,
     isIOS,
@@ -68,7 +84,7 @@ export const PWAInstallOverlays: React.FC<PWAInstallOverlaysProps> = ({
     !bannerDismissed &&
     !showSuccessModal &&
     !showIOSGuide &&
-    (isInstallable || isIOS);
+    (isInstallable || isInstalling || isIOS);
 
   return (
     <>
@@ -86,23 +102,32 @@ export const PWAInstallOverlays: React.FC<PWAInstallOverlaysProps> = ({
             />
             <div className="min-w-0 flex-1">
               <div className="text-[12.5px] sm:text-[13px] font-bold leading-snug">
-                ثبّت التطبيق كأيقونة على شاشتك
+                {isInstalling ? 'جارٍ تثبيت التطبيق على شاشتك...' : 'ثبّت التطبيق كأيقونة على شاشتك'}
               </div>
               <div className="text-[11px] text-[#B8E6F7] leading-snug mt-0.5">
-                {isInstallable
-                  ? 'بضغطة واحدة مباشرة بدون الذهاب للإعدادات'
-                  : 'إضافة سريعة ومباشرة لشاشة الآيفون الرئيسية'}
+                {isInstalling
+                  ? 'يرجى الانتظار لحظات حتى يكتمل التثبيت'
+                  : isInstallable
+                    ? 'بضغطة واحدة مباشرة بدون الذهاب للإعدادات'
+                    : 'إضافة سريعة ومباشرة لشاشة الآيفون الرئيسية'}
               </div>
             </div>
             <div className="flex items-center gap-1.5 shrink-0">
-              <button
-                type="button"
-                onClick={() => (isInstallable ? void install() : openIOSGuide())}
-                className="min-h-[38px] inline-flex items-center gap-1.5 rounded-xl bg-[#0085AD] hover:bg-[#007194] active:scale-[0.97] px-3 text-xs font-bold text-white transition-all cursor-pointer whitespace-nowrap"
-              >
-                <Download className="w-3.5 h-3.5 shrink-0" />
-                <span>تثبيت</span>
-              </button>
+              {isInstalling ? (
+                <span className="min-h-[38px] inline-flex items-center gap-1.5 rounded-xl bg-[#006B8C] px-3 text-xs font-bold text-white whitespace-nowrap">
+                  <Loader2 className="w-3.5 h-3.5 shrink-0 animate-spin" />
+                  <span>جارٍ...</span>
+                </span>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => (isInstallable ? void install() : openIOSGuide())}
+                  className="min-h-[38px] inline-flex items-center gap-1.5 rounded-xl bg-[#0085AD] hover:bg-[#007194] active:scale-[0.97] px-3 text-xs font-bold text-white transition-all cursor-pointer whitespace-nowrap"
+                >
+                  <Download className="w-3.5 h-3.5 shrink-0" />
+                  <span>تثبيت</span>
+                </button>
+              )}
               <button
                 type="button"
                 onClick={dismissBanner}

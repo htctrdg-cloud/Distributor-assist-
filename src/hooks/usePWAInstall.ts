@@ -8,16 +8,17 @@ export interface BeforeInstallPromptEvent extends Event {
 declare global {
   interface Window {
     __deferredPWAPrompt?: BeforeInstallPromptEvent | null;
-    __pwaJustInstalled?: boolean;
   }
 }
 
-const INSTALLED_STORAGE_KEY = 'mosaed_v1_pwa_installed';
+const INSTALLED_STORAGE_KEY = 'mosaed_v2_pwa_installed';
+const INSTALL_TIMEOUT_MS = 30000;
 
 interface PWAState {
   deferredPrompt: BeforeInstallPromptEvent | null;
   isStandalone: boolean;
   isInstalled: boolean;
+  isInstalling: boolean;
   isIOS: boolean;
   isSafariIOS: boolean;
   showSuccessModal: boolean;
@@ -69,14 +70,19 @@ let state: PWAState = {
   deferredPrompt: typeof window !== 'undefined' ? window.__deferredPWAPrompt ?? null : null,
   isStandalone: initialStandalone,
   isInstalled: initialStandalone || readInstalledFlag(),
+  isInstalling: false,
   isIOS: iosInfo.isIOS,
   isSafariIOS: iosInfo.isSafariIOS,
-  showSuccessModal: typeof window !== 'undefined' ? Boolean(window.__pwaJustInstalled) : false,
+  // Never open the success modal before a verified real `appinstalled` event fires
+  showSuccessModal: false,
   showIOSGuide: false,
   bannerDismissed: false,
 };
 
-let successAlreadyShownInSession = false;
+let installRequestedInSession = false;
+let hasUserInteracted = false;
+let successShownInSession = false;
+let installingTimer: number | null = null;
 let initialized = false;
 const listeners = new Set<() => void>();
 
@@ -91,16 +97,47 @@ function setState(patch: Partial<PWAState>) {
   notify();
 }
 
-function markInstalledWithModal() {
+function clearInstallingTimer() {
+  if (installingTimer !== null && typeof window !== 'undefined') {
+    window.clearTimeout(installingTimer);
+    installingTimer = null;
+  }
+}
+
+function startInstallingTimeout() {
+  clearInstallingTimer();
+  if (typeof window === 'undefined') return;
+  installingTimer = window.setTimeout(() => {
+    installingTimer = null;
+    // If browser never fired `appinstalled`, stop spinner WITHOUT showing a fake success modal
+    if (state.isInstalling && !state.isInstalled) {
+      installRequestedInSession = false;
+      setState({ isInstalling: false });
+    }
+  }, INSTALL_TIMEOUT_MS);
+}
+
+function confirmRealInstallation() {
+  clearInstallingTimer();
   writeInstalledFlag(true);
   if (typeof window !== 'undefined') {
     window.__deferredPWAPrompt = null;
-    window.__pwaJustInstalled = false;
   }
-  const shouldShowModal = !successAlreadyShownInSession;
-  successAlreadyShownInSession = true;
+
+  // Show the confirmation modal only once after a real install triggered by user interaction
+  const shouldShowModal =
+    !successShownInSession &&
+    !state.isStandalone &&
+    (installRequestedInSession || hasUserInteracted);
+
+  if (shouldShowModal) {
+    successShownInSession = true;
+  }
+  installRequestedInSession = false;
+
   setState({
     deferredPrompt: null,
+    isInstalling: false,
     isInstalled: true,
     showIOSGuide: false,
     showSuccessModal: shouldShowModal ? true : state.showSuccessModal,
@@ -111,54 +148,76 @@ function initGlobalListeners() {
   if (initialized || typeof window === 'undefined') return;
   initialized = true;
 
+  const markInteracted = () => {
+    hasUserInteracted = true;
+  };
+  window.addEventListener('pointerdown', markInteracted, { once: true, passive: true });
+  window.addEventListener('keydown', markInteracted, { once: true, passive: true });
+
+  // Clean up legacy key from earlier version that could prematurely flag install state
+  try {
+    localStorage.removeItem('mosaed_v1_pwa_installed');
+  } catch {
+    // ignore
+  }
+
   if (window.__deferredPWAPrompt && !state.deferredPrompt) {
     writeInstalledFlag(false);
     setState({
       deferredPrompt: window.__deferredPWAPrompt,
       isInstalled: state.isStandalone,
+      isInstalling: false,
+      showSuccessModal: false,
     });
-  }
-
-  if (window.__pwaJustInstalled) {
-    markInstalledWithModal();
   }
 
   const handleBeforeInstallPrompt = (e: Event) => {
     e.preventDefault();
     const promptEvent = e as BeforeInstallPromptEvent;
     window.__deferredPWAPrompt = promptEvent;
-    // If browser offers install again, the app is not currently installed
+    clearInstallingTimer();
+    // If browser offers install again, the app is NOT currently installed
     writeInstalledFlag(false);
-    successAlreadyShownInSession = false;
+    installRequestedInSession = false;
+    successShownInSession = false;
     setState({
       deferredPrompt: promptEvent,
       isInstalled: state.isStandalone,
+      isInstalling: false,
+      showSuccessModal: false,
     });
   };
 
   const handlePromptReady = () => {
     if (window.__deferredPWAPrompt) {
+      clearInstallingTimer();
       writeInstalledFlag(false);
-      successAlreadyShownInSession = false;
+      installRequestedInSession = false;
+      successShownInSession = false;
       setState({
         deferredPrompt: window.__deferredPWAPrompt,
         isInstalled: state.isStandalone,
+        isInstalling: false,
+        showSuccessModal: false,
       });
     }
   };
 
   const handleAppInstalled = () => {
-    markInstalledWithModal();
+    confirmRealInstallation();
   };
 
   const displayModeQuery = window.matchMedia('(display-mode: standalone)');
   const handleDisplayModeChange = (e: MediaQueryListEvent) => {
     if (e.matches) {
+      clearInstallingTimer();
       writeInstalledFlag(true);
       setState({
         isStandalone: true,
         isInstalled: true,
+        isInstalling: false,
         deferredPrompt: null,
+        showSuccessModal: false,
       });
     }
   };
@@ -166,32 +225,57 @@ function initGlobalListeners() {
   window.addEventListener('beforeinstallprompt', handleBeforeInstallPrompt);
   window.addEventListener('pwa-prompt-ready', handlePromptReady);
   window.addEventListener('appinstalled', handleAppInstalled);
-  window.addEventListener('pwa-app-installed', handleAppInstalled);
   if (typeof displayModeQuery.addEventListener === 'function') {
     displayModeQuery.addEventListener('change', handleDisplayModeChange);
   }
 }
 
 export async function triggerDirectPWAInstall(): Promise<boolean> {
-  const promptEvent = state.deferredPrompt ?? (typeof window !== 'undefined' ? window.__deferredPWAPrompt ?? null : null);
+  hasUserInteracted = true;
+  if (state.isInstalling || state.isInstalled || state.isStandalone) return false;
+
+  const promptEvent =
+    state.deferredPrompt ??
+    (typeof window !== 'undefined' ? window.__deferredPWAPrompt ?? null : null);
+
   if (promptEvent) {
     try {
       await promptEvent.prompt();
       const { outcome } = await promptEvent.userChoice;
-      if (outcome === 'accepted') {
-        markInstalledWithModal();
-        return true;
-      }
-      // Browser consumes prompt on dismiss/accept only once per event
       if (typeof window !== 'undefined') {
         window.__deferredPWAPrompt = null;
       }
-      setState({ deferredPrompt: null });
+
+      if (outcome === 'accepted') {
+        // If the real `appinstalled` event already fired first, preserve the confirmed state
+        if (state.isInstalled) return true;
+        // User confirmed in browser dialog, but actual WebAPK/shortcut installation takes time.
+        // Wait for the browser's genuine `appinstalled` event before showing success!
+        installRequestedInSession = true;
+        setState({
+          deferredPrompt: null,
+          isInstalling: true,
+          showSuccessModal: false,
+        });
+        startInstallingTimeout();
+        return true;
+      }
+
+      // User dismissed or cancelled the dialog
+      installRequestedInSession = false;
+      setState({
+        deferredPrompt: null,
+        isInstalling: false,
+        showSuccessModal: false,
+      });
       return false;
     } catch {
+      installRequestedInSession = false;
+      setState({ isInstalling: false, showSuccessModal: false });
       return false;
     }
   }
+
   if (state.isIOS) {
     setState({ showIOSGuide: true });
   }
@@ -199,6 +283,7 @@ export async function triggerDirectPWAInstall(): Promise<boolean> {
 }
 
 export function openIOSInstallGuide() {
+  hasUserInteracted = true;
   setState({ showIOSGuide: true });
 }
 
@@ -214,6 +299,11 @@ export function dismissInstallSuccessModal() {
   setState({ showSuccessModal: false });
 }
 
+// Register global listeners right away so no browser events are missed
+if (typeof window !== 'undefined') {
+  initGlobalListeners();
+}
+
 export function usePWAInstall() {
   const [, setTick] = useState(0);
 
@@ -221,7 +311,6 @@ export function usePWAInstall() {
     initGlobalListeners();
     const onChange = () => setTick((n) => n + 1);
     listeners.add(onChange);
-    // Sync immediately in case an event fired before subscribe
     onChange();
     return () => {
       listeners.delete(onChange);
@@ -232,6 +321,7 @@ export function usePWAInstall() {
     isInstallable: Boolean(state.deferredPrompt),
     isStandalone: state.isStandalone,
     isInstalled: state.isInstalled,
+    isInstalling: state.isInstalling,
     isIOS: state.isIOS,
     isSafariIOS: state.isSafariIOS,
     showSuccessModal: state.showSuccessModal,

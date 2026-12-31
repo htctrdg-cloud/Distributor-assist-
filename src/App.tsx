@@ -630,7 +630,7 @@ function AppContent() {
     !pwa.bannerDismissed &&
     !pwa.showSuccessModal &&
     !pwa.showIOSGuide &&
-    (pwa.isInstallable || pwa.isIOS);
+    (pwa.isInstallable || pwa.isInstalling || pwa.isIOS);
 
   return (
     <div className="min-h-dvh-safe overflow-x-clip bg-[#EDF1F5] text-[#0B2545] flex flex-col">
