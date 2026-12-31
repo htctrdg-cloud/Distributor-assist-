@@ -284,39 +284,110 @@ function parseRssXml(xml: string, brand: 'lowara' | 'weg'): FeedOutputItem[] {
   return items;
 }
 
-// In-app English -> Arabic translation using MyMemory free endpoint (supports long articles cleanly)
-async function translateTextFree(text: string): Promise<string> {
-  const clean = text.replace(/\s+/g, ' ').trim().slice(0, 3400);
-  if (!clean) return '';
-
+function splitTranslationChunks(text: string, maxLen: number): string[] {
+  const clean = text.replace(/\s+/g, ' ').trim();
+  if (!clean) return [];
   const chunks: string[] = [];
   let remaining = clean;
-  while (remaining.length > 0 && chunks.length < 8) {
-    if (remaining.length <= 440) {
+  while (remaining.length > 0 && chunks.length < 10) {
+    if (remaining.length <= maxLen) {
       chunks.push(remaining);
       break;
     }
-    let splitAt = remaining.lastIndexOf('. ', 440);
-    if (splitAt < 120) splitAt = remaining.lastIndexOf(' ', 440);
-    if (splitAt < 50) splitAt = 440;
+    let splitAt = remaining.lastIndexOf('. ', maxLen);
+    if (splitAt < Math.floor(maxLen * 0.35)) splitAt = remaining.lastIndexOf(' ', maxLen);
+    if (splitAt < 50) splitAt = maxLen;
     chunks.push(remaining.slice(0, splitAt + 1).trim());
     remaining = remaining.slice(splitAt + 1).trim();
   }
+  return chunks.filter(Boolean);
+}
 
+async function translateChunkGoogleGtx(chunk: string): Promise<string | null> {
+  try {
+    const url = `https://translate.googleapis.com/translate_a/single?client=gtx&sl=auto&tl=ar&dt=t&q=${encodeURIComponent(chunk)}`;
+    const resp = await fetch(url, {
+      headers: {
+        'User-Agent':
+          'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36',
+      },
+      signal: AbortSignal.timeout(10000),
+    });
+    if (!resp.ok) return null;
+    const data = (await resp.json()) as unknown[];
+    const segments = Array.isArray(data?.[0]) ? (data[0] as unknown[]) : [];
+    const joined = segments
+      .map((seg) => (Array.isArray(seg) && typeof seg[0] === 'string' ? seg[0] : ''))
+      .join('')
+      .trim();
+    return joined || null;
+  } catch {
+    return null;
+  }
+}
+
+async function translateChunkGoogleC5(chunk: string): Promise<string | null> {
+  try {
+    const url = `https://clients5.google.com/translate_a/t?client=dict-chrome-ex&sl=auto&tl=ar&q=${encodeURIComponent(chunk)}`;
+    const resp = await fetch(url, {
+      headers: {
+        'User-Agent':
+          'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36',
+      },
+      signal: AbortSignal.timeout(10000),
+    });
+    if (!resp.ok) return null;
+    const data = (await resp.json()) as unknown;
+    if (Array.isArray(data)) {
+      const text = data
+        .map((entry) => (typeof entry === 'string' ? entry : Array.isArray(entry) ? String(entry[0] || '') : ''))
+        .join(' ')
+        .trim();
+      return text || null;
+    }
+    return typeof data === 'string' && data.trim() ? data.trim() : null;
+  } catch {
+    return null;
+  }
+}
+
+async function translateChunkMyMemory(chunk: string): Promise<string | null> {
+  try {
+    const subChunks = splitTranslationChunks(chunk, 420);
+    const out: string[] = [];
+    for (const sub of subChunks) {
+      const url = `https://api.mymemory.translated.net/get?q=${encodeURIComponent(sub)}&langpair=en|ar`;
+      const resp = await fetch(url, { signal: AbortSignal.timeout(9000) });
+      if (!resp.ok) return null;
+      const data = (await resp.json()) as {
+        responseData?: { translatedText?: string };
+      };
+      const part = data.responseData?.translatedText?.trim();
+      if (part) out.push(part);
+    }
+    return out.length > 0 ? out.join(' ') : null;
+  } catch {
+    return null;
+  }
+}
+
+// Fast, accurate English -> Arabic translation with automatic triple-provider fallback
+async function translateTextFree(text: string): Promise<string> {
+  const clean = text.replace(/\s+/g, ' ').trim().slice(0, 4200);
+  if (!clean) return '';
+
+  const chunks = splitTranslationChunks(clean, 1100);
   const translatedParts: string[] = [];
+
   for (const chunk of chunks) {
-    const url = `https://api.mymemory.translated.net/get?q=${encodeURIComponent(chunk)}&langpair=en|ar`;
-    const resp = await fetch(url, { signal: AbortSignal.timeout(10000) });
-    if (!resp.ok) {
+    const part =
+      (await translateChunkGoogleGtx(chunk)) ||
+      (await translateChunkGoogleC5(chunk)) ||
+      (await translateChunkMyMemory(chunk));
+    if (!part) {
       throw new Error('تعذر الاتصال بخدمة الترجمة حالياً.');
     }
-    const data = (await resp.json()) as {
-      responseData?: { translatedText?: string };
-    };
-    const part = data.responseData?.translatedText?.trim();
-    if (part) {
-      translatedParts.push(part);
-    }
+    translatedParts.push(part);
   }
 
   return translatedParts.join(' ');

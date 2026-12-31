@@ -31,20 +31,75 @@ export function isJsonResponse(resp: Response): boolean {
   return (resp.headers.get('content-type') || '').toLowerCase().includes('application/json');
 }
 
+async function clientTranslateGtx(chunk: string): Promise<string | null> {
+  try {
+    const url = `https://translate.googleapis.com/translate_a/single?client=gtx&sl=auto&tl=ar&dt=t&q=${encodeURIComponent(chunk)}`;
+    const resp = await fetch(url);
+    if (!resp.ok) return null;
+    const data = (await resp.json()) as unknown[];
+    const segments = Array.isArray(data?.[0]) ? (data[0] as unknown[]) : [];
+    const joined = segments
+      .map((seg) => (Array.isArray(seg) && typeof seg[0] === 'string' ? seg[0] : ''))
+      .join('')
+      .trim();
+    return joined || null;
+  } catch {
+    return null;
+  }
+}
+
+async function clientTranslateC5(chunk: string): Promise<string | null> {
+  try {
+    const url = `https://clients5.google.com/translate_a/t?client=dict-chrome-ex&sl=auto&tl=ar&q=${encodeURIComponent(chunk)}`;
+    const resp = await fetch(url);
+    if (!resp.ok) return null;
+    const data = (await resp.json()) as unknown;
+    if (Array.isArray(data)) {
+      const text = data
+        .map((entry) =>
+          typeof entry === 'string' ? entry : Array.isArray(entry) ? String(entry[0] || '') : ''
+        )
+        .join(' ')
+        .trim();
+      return text || null;
+    }
+    return typeof data === 'string' && data.trim() ? data.trim() : null;
+  } catch {
+    return null;
+  }
+}
+
+async function clientTranslateMyMemory(chunk: string): Promise<string | null> {
+  try {
+    const subChunks = splitChunks(chunk, 420);
+    const out: string[] = [];
+    for (const sub of subChunks) {
+      const url = `https://api.mymemory.translated.net/get?q=${encodeURIComponent(sub)}&langpair=en|ar`;
+      const resp = await fetch(url);
+      if (!resp.ok) return null;
+      const data = (await resp.json()) as {
+        responseData?: { translatedText?: string };
+      };
+      const translated = (data.responseData?.translatedText || '').trim();
+      if (translated) out.push(translated);
+    }
+    return out.length > 0 ? out.join(' ') : null;
+  } catch {
+    return null;
+  }
+}
+
 export async function translateClientFallback(text: string): Promise<string> {
-  const chunks = splitChunks(text, 420);
+  const chunks = splitChunks(text, 900);
   const out: string[] = [];
   for (const chunk of chunks) {
-    const url = `https://api.mymemory.translated.net/get?q=${encodeURIComponent(chunk)}&langpair=en|ar`;
-    const resp = await fetch(url);
-    if (!resp.ok) throw new Error('تعذرت الترجمة حالياً، حاول مرة أخرى.');
-    const data = (await resp.json()) as {
-      responseData?: { translatedText?: string };
-    };
-    const translated = (data.responseData?.translatedText || '').trim();
+    const translated =
+      (await clientTranslateGtx(chunk)) ||
+      (await clientTranslateC5(chunk)) ||
+      (await clientTranslateMyMemory(chunk));
     if (translated) out.push(translated);
   }
-  if (out.length === 0) throw new Error('لم يصل نص مترجم.');
+  if (out.length === 0) throw new Error('تعذر الاتصال بخدمة الترجمة حالياً، حاول مرة أخرى.');
   return out.join(' ');
 }
 

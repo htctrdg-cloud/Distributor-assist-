@@ -144,19 +144,21 @@ export const ItemDetailStage: React.FC<ItemDetailStageProps> = ({
             .join('. ')
         : [catalogItem!.titleEn, catalogItem!.descriptionEn].filter(Boolean).join('. ');
 
-      const resp = await fetch('/api/translate', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ text }),
-      });
       let translatedText = '';
-      if (isJsonResponse(resp)) {
-        const data = (await resp.json()) as { translatedText?: string; error?: string };
-        if (!resp.ok || !data.translatedText) {
-          throw new Error(data.error || 'تعذرت الترجمة حالياً.');
+      try {
+        const resp = await fetch('/api/translate', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ text }),
+        });
+        if (isJsonResponse(resp) && resp.ok) {
+          const data = (await resp.json()) as { translatedText?: string };
+          translatedText = (data.translatedText || '').trim();
         }
-        translatedText = data.translatedText;
-      } else {
+      } catch {
+        // Ignore server failure and fall through to direct browser translation
+      }
+      if (!translatedText) {
         translatedText = await translateClientFallback(text);
       }
       if (feedItem) {
