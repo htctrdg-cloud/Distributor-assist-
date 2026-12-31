@@ -130,6 +130,18 @@ export async function checkAllUpdates(): Promise<void> {
   await checkRemoteAppVersion();
 }
 
+export async function purgeAndCheckAppUpdateForRefresh(): Promise<boolean> {
+  if (typeof navigator === 'undefined' || !navigator.onLine) return false;
+  await purgeBrowserCachesOnly();
+  try {
+    await activeRegistration?.update();
+  } catch {
+    // Ignore SW update check failure and continue with version.json check
+  }
+  const result = await checkRemoteAppVersion();
+  return result.updated;
+}
+
 export async function forceClearCacheAndUpdate(): Promise<'updating' | 'up_to_date' | 'offline'> {
   if (!navigator.onLine) return 'offline';
   try {

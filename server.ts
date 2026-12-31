@@ -490,11 +490,27 @@ async function createServer() {
           },
           {
             brand: 'weg',
+            url: 'https://wegpress.net/category/case-studies/feed/',
+          },
+          {
+            brand: 'weg',
+            url: 'https://wegpress.net/category/press-pack/feed/',
+          },
+          {
+            brand: 'weg',
+            url: 'https://wegpress.net/category/opinion-piece/feed/',
+          },
+          {
+            brand: 'weg',
             url: `https://www.bing.com/news/search?q=WEG+motors+OR+CFW500+OR+W22&format=rss&setlang=en`,
           },
           {
             brand: 'weg',
-            url: `https://news.google.com/rss/search?q=%22WEG%22+(CFW500+OR+W22+OR+SSW900)+(2026+OR+${currentYear})&hl=en-US&gl=US&ceid=US:en`,
+            url: `https://www.bing.com/news/search?q=WEG+automation+OR+PLC+OR+contactor+OR+switchgear+OR+breaker&format=rss&setlang=en`,
+          },
+          {
+            brand: 'weg',
+            url: `https://news.google.com/rss/search?q=%22WEG%22+(CFW500+OR+W22+OR+SSW900+OR+PLC+OR+contactor+OR+switchgear)+(2026+OR+${currentYear})&hl=en-US&gl=US&ceid=US:en`,
           }
         );
       }

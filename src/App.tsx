@@ -21,6 +21,7 @@ import { AppGuideModal } from './components/AppGuideModal';
 import { useOnlineStatus } from './hooks/useOnlineStatus';
 import { usePWAInstall } from './hooks/usePWAInstall';
 import { fetchLatestFeedsClientFallback, isJsonResponse } from './lib/staticFallback';
+import { purgeAndCheckAppUpdateForRefresh } from './lib/appUpdater';
 import {
   INITIAL_FEED_ITEMS,
   INITIAL_LOWARA_CATALOGS,
@@ -198,6 +199,7 @@ function AppContent() {
   });
 
   const [refreshingBrand, setRefreshingBrand] = useState<BrandId | null>(null);
+  const [globalRefreshing, setGlobalRefreshing] = useState(false);
   const [syncingCatalogs, setSyncingCatalogs] = useState(false);
   const [notice, setNotice] = useState('');
   const [newArrivals, setNewArrivals] = useState<FeedItem[]>([]);
@@ -403,6 +405,13 @@ function AppContent() {
       setRefreshingBrand(brand);
       setNotice('');
       try {
+        // Clear stale cache storage and verify app version first so updates activate immediately
+        const willReloadForAppUpdate = await purgeAndCheckAppUpdateForRefresh();
+        if (willReloadForAppUpdate) {
+          setNotice('تم العثور على تحديث جديد للتطبيق — جارٍ التحديث تلقائياً...');
+          return;
+        }
+
         const current = feedItemsRef.current;
         const existingUrls = current.filter((i) => i.brand === brand).map((i) => i.sourceUrl);
         const existingTitleKeys = new Set(
@@ -458,9 +467,9 @@ function AppContent() {
           const parts: string[] = [];
           if (newItems.length > 0) parts.push(`${newItems.length} تحديثات جديدة`);
           if (newCatalogs > 0) parts.push(`${newCatalogs} كتالوجات لوارا مؤرشفة`);
-          setNotice(`تمت إضافة ${parts.join(' و ')}.`);
+          setNotice(`تم تنظيف الكاش وإضافة ${parts.join(' و ')}.`);
         } else {
-          setNotice('لا توجد تحديثات أحدث حالياً؛ القائمة محدّثة.');
+          setNotice('تم تنظيف الكاش القديم؛ التطبيق والبيانات محدّثان بالكامل.');
         }
       } catch (err) {
         setNotice(err instanceof Error ? err.message : 'تعذر جلب التحديثات حالياً.');
@@ -470,6 +479,25 @@ function AppContent() {
     },
     [syncLowaraCatalogs]
   );
+
+  const handleGlobalRefresh = useCallback(async () => {
+    if (!navigator.onLine) {
+      setNotice('لا يوجد اتصال بالإنترنت؛ يتم عرض البيانات المحفوظة على جهازك.');
+      return;
+    }
+    if (globalRefreshing) return;
+    setGlobalRefreshing(true);
+    setNotice('');
+    try {
+      const willReload = await purgeAndCheckAppUpdateForRefresh();
+      if (willReload) return;
+      await checkAllLatestSilently();
+      await syncLowaraCatalogs(true);
+      setNotice('تم تنظيف الكاش القديم وفحص تحديثات التطبيق والمصنعين.');
+    } finally {
+      setGlobalRefreshing(false);
+    }
+  }, [checkAllLatestSilently, globalRefreshing, syncLowaraCatalogs]);
 
   const handleUpdateItem = useCallback((id: string, patch: Partial<FeedItem>) => {
     setFeedItems((prev) => prev.map((item) => (item.id === id ? { ...item, ...patch } : item)));
@@ -634,6 +662,18 @@ function AppContent() {
               </button>
             )}
             <PWAInstallPrompt />
+            {!activeSelection && (
+              <button
+                type="button"
+                onClick={() => void handleGlobalRefresh()}
+                disabled={globalRefreshing}
+                className="min-h-[40px] min-w-[40px] inline-flex items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-600 hover:text-[#0085AD] hover:bg-slate-50 cursor-pointer disabled:opacity-60"
+                aria-label="تحديث التطبيق والبيانات وتنظيف الكاش"
+                title="تحديث التطبيق والبيانات"
+              >
+                <RefreshCw className={`w-4 h-4 ${globalRefreshing ? 'animate-spin' : ''}`} />
+              </button>
+            )}
             <button
               type="button"
               onClick={() => setGuideOpen(true)}

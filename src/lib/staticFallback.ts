@@ -248,9 +248,16 @@ export async function fetchLatestFeedsClientFallback(
   if (!brandFilter || brandFilter === 'weg') {
     sources.push(
       { brand: 'weg', rssUrl: 'https://wegpress.net/feed/' },
+      { brand: 'weg', rssUrl: 'https://wegpress.net/category/case-studies/feed/' },
+      { brand: 'weg', rssUrl: 'https://wegpress.net/category/press-pack/feed/' },
       {
         brand: 'weg',
         rssUrl: 'https://www.bing.com/news/search?q=WEG+motors+OR+CFW500&format=rss&setlang=en',
+      },
+      {
+        brand: 'weg',
+        rssUrl:
+          'https://www.bing.com/news/search?q=WEG+automation+OR+PLC+OR+contactor+OR+switchgear+OR+breaker&format=rss&setlang=en',
       }
     );
   }

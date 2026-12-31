@@ -687,6 +687,68 @@ export const INITIAL_FEED_ITEMS: FeedItem[] = [
     publishedAt: '2026-01-14T10:00:00.000Z',
     year: 2026,
   },
+  {
+    id: 'weg_expo_hillhead_2026',
+    brand: 'weg',
+    kind: 'exhibition',
+    titleAr: 'مشاركة WEG في معرض Hillhead 2026 بعرض محركات W22 Prime وW23 Sync+ وWG20',
+    titleEn: "WEG'S HILLHEAD PRESS PACK 2026",
+    exhibitionLocation: 'معرض Hillhead · المملكة المتحدة · يونيو 2026',
+    exhibitionShowcaseAr:
+      'عرضت أحدث محركات الخدمة الشاقة والكسارات ومواد البناء وإعادة التدوير: W22 Prime، W23 Sync+ فائقة الكفاءة، المحرك المدمج W80 AXgen، وعلب التروس الصناعية WG20.',
+    exhibitionShowcaseEn:
+      'Showcased W22 Prime, W23 Sync+, W80 AXgen, and WG20 geared motors engineered for quarrying, construction, and heavy industrial uptime.',
+    excerptAr:
+      'حزمة صحفية شاملة توضح حلول WEG الموجهة للكسارات والمقاولات ومصانع الأسمنت والبنية التحتية لتحسين الاعتمادية وتقليل التوقفات واستهلاك الكهرباء.',
+    excerptEn:
+      'Press pack previewing WEG high-efficiency motor and WG20 geared motor solutions for quarrying, construction, and recycling applications at Hillhead 2026.',
+    sourceUrl: 'https://wegpress.net/2026/06/22/wegs-hillhead-press-pack-2026/',
+    publishedAt: '2026-06-22T09:54:58.000Z',
+    year: 2026,
+  },
+  {
+    id: 'weg_news_grid_stability_2026',
+    brand: 'weg',
+    kind: 'news',
+    titleAr: 'كيف تعزز المكثفات التزامنية من WEG استقرار الشبكات مع الطاقة الشمسية والرياح',
+    titleEn: 'Ensuring grid stability with WEG rotating synchronous condensers',
+    excerptAr:
+      'تحليل فني من WEG حول دور المكثفات التزامنية الدوارة في تثبيت الجهد والتردد وتقليل الانقطاعات مع توسع مشاريع الطاقة الشمسية وطاقة الرياح في شبكات الكهرباء الحديثة.',
+    excerptEn:
+      'WEG explains how rotating synchronous condensers stabilize voltage and frequency as solar and wind power generation scales up.',
+    sourceUrl: 'https://wegpress.net/2026/03/02/ensuring-grid-stability/',
+    publishedAt: '2026-03-02T15:24:34.000Z',
+    year: 2026,
+  },
+  {
+    id: 'weg_case_cooling_energy_2026',
+    brand: 'weg',
+    kind: 'case_study',
+    titleAr: 'دراسة حالة: حلول تبريد هوائي عالية الكفاءة من WEG لقطاع الطاقة بالشرق الأوسط',
+    titleEn: 'Cooling the future of energy production',
+    keySpecsAr: 'شراكة WEG و D’Hondt Thermal Solutions · تبريد بدون ماء · مناسب للمناخات الحارة بالشرق الأوسط',
+    excerptAr:
+      'تعاونت WEG مع شركة D’Hondt Thermal Solutions الفرنسية لتقديم جيل جديد من حلول التبريد الهوائي الصناعية دون ماء أو غازات تبريد لحماية المعدات وإطالة عمر المحطات في الأجواء الحارة والجافة بالشرق الأوسط.',
+    excerptEn:
+      'WEG partnered with D’Hondt Thermal Solutions to deliver water-free industrial air-cooling solutions engineered for harsh, high-temperature Middle East energy facilities.',
+    sourceUrl: 'https://wegpress.net/2026/02/03/cooling-the-future-of-energy-production/',
+    publishedAt: '2026-02-03T11:24:23.000Z',
+    year: 2026,
+  },
+  {
+    id: 'weg_news_finland_office_2026',
+    brand: 'weg',
+    kind: 'news',
+    titleAr: 'WEG توسّع حضورها الأوروبي بافتتاح مكتب جديد في فنلندا',
+    titleEn: 'WEG expands Nordic operations with new office in Finland',
+    excerptAr:
+      'افتتحت WEG مكتباً جديداً في مدينة بييتارساري بفنلندا ضمن فرع WEG Scandinavia لدعم قطاع المحركات ومغيرات السرعة وعلب التروس في شمال أوروبا.',
+    excerptEn:
+      'WEG expanded its Nordic operations with a new office in Pietarsaari, Finland, strengthening motor, drive, and gearbox support across Scandinavia.',
+    sourceUrl: 'https://wegpress.net/2026/01/12/weg-expands-nordic-operations-with-new-office-in-finland/',
+    publishedAt: '2026-01-12T14:22:00.000Z',
+    year: 2026,
+  },
 
   // ============ LOWARA (Xylem) — OFFICIAL CASE STUDIES & TECHNICAL BULLETINS ============
   {
@@ -1193,6 +1255,21 @@ export const INITIAL_WEG_CATALOGS: LowaraCatalogItem[] = [
       'Official English installation, operation, and maintenance manual PDF for WEG W80 AXgen motors hosted on WEG static CDN.',
     url: 'https://static.weg.net/medias/downloadcenter/hdc/h34/WEG-WMO-W80AXgen-50168900-en.pdf',
     formatLabel: 'PDF رسمي · مانول EN',
+    archivedAt: '2026',
+  },
+  {
+    id: 'cat_weg_plc300_50hz',
+    brand: 'weg',
+    category: 'selection',
+    titleAr: 'دليل وحدات التحكم والأتمتة WEG PLC300 (شاشة HMI مدمجة · إنجليزي PDF)',
+    titleEn: 'WEG PLC300 Programmable Logic Controller & HMI — User Manual (EN PDF)',
+    series: 'PLC300 · أتمتة وتحكم',
+    descriptionAr:
+      'الدليل الرسمي المباشر لوحدة التحكم الصناعية PLC300 المدمجة مع شاشة HMI (Modbus RTU/TCP وCANopen) لتشغيل لوحات المضخات والآلات والخطوط الكهربائية.',
+    descriptionEn:
+      'Official English user manual PDF for WEG PLC300 integrated PLC/HMI controllers supporting Modbus RTU/TCP and CANopen automation panels.',
+    url: 'https://static.weg.net/medias/downloadcenter/h3d/h40/WEG-PLC300-h3-10004642446-user-manual-en.pdf',
+    formatLabel: 'PDF رسمي · أتمتة EN',
     archivedAt: '2026',
   },
 ];
