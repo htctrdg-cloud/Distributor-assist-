@@ -1097,8 +1097,29 @@ async function createServer() {
       ? path.resolve(__dirname, 'dist')
       : path.resolve(process.cwd(), 'dist');
     if (fs.existsSync(candidateDist)) {
-      app.use(express.static(candidateDist));
+      app.use(
+        express.static(candidateDist, {
+          setHeaders(res, filePath) {
+            const name = path.basename(filePath).toLowerCase();
+            if (
+              name === 'index.html' ||
+              name === 'sw.js' ||
+              name === 'registersw.js' ||
+              name === 'version.json' ||
+              name === 'manifest.webmanifest' ||
+              name.startsWith('workbox-')
+            ) {
+              res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
+              res.setHeader('Pragma', 'no-cache');
+              res.setHeader('Expires', '0');
+            }
+          },
+        })
+      );
       app.get('*', (_req, res) => {
+        res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
+        res.setHeader('Pragma', 'no-cache');
+        res.setHeader('Expires', '0');
         res.sendFile(path.join(candidateDist, 'index.html'));
       });
     }

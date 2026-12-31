@@ -9,6 +9,7 @@ import {
   Newspaper,
   Package,
   Presentation,
+  RefreshCw,
   WifiOff,
 } from 'lucide-react';
 import { ErrorBoundary } from './components/ErrorBoundary';
@@ -202,8 +203,20 @@ function AppContent() {
   const [newArrivals, setNewArrivals] = useState<FeedItem[]>([]);
   const [updatesModalOpen, setUpdatesModalOpen] = useState(false);
   const [guideOpen, setGuideOpen] = useState(false);
+  const [updateBanner, setUpdateBanner] = useState<string | null>(null);
   const feedItemsRef = React.useRef<FeedItem[]>(feedItems);
   const autoCheckingRef = React.useRef(false);
+
+  useEffect(() => {
+    const onUpdating = (e: Event) => {
+      const detail = (e as CustomEvent<{ message?: string }>).detail;
+      setUpdateBanner(
+        detail?.message || 'تم العثور على تحديث جديد — جارٍ تحديث التطبيق تلقائياً...'
+      );
+    };
+    window.addEventListener('mosaed-app-updating', onUpdating);
+    return () => window.removeEventListener('mosaed-app-updating', onUpdating);
+  }, []);
 
   useEffect(() => {
     feedItemsRef.current = feedItems;
@@ -974,6 +987,17 @@ function AppContent() {
       />
 
       <PWAInstallOverlays suppressBanner={guideOpen || updatesModalOpen} />
+
+      {updateBanner && (
+        <div
+          role="status"
+          aria-live="polite"
+          className="fixed top-3 inset-x-3 z-[80] mx-auto max-w-md rounded-2xl bg-[#0B2545] text-white border border-sky-400/40 shadow-2xl px-3.5 py-2.5 flex items-center gap-2.5 text-xs font-bold"
+        >
+          <RefreshCw className="w-4 h-4 text-[#7FE4FF] animate-spin shrink-0" />
+          <span className="leading-snug">{updateBanner}</span>
+        </div>
+      )}
     </div>
   );
 }

@@ -12,9 +12,11 @@ import {
   Newspaper,
   Package,
   Presentation,
+  RefreshCw,
   Volume2,
   X,
 } from 'lucide-react';
+import { forceClearCacheAndUpdate } from '../lib/appUpdater';
 
 interface AppGuideModalProps {
   open: boolean;
@@ -154,11 +156,27 @@ export const AppGuideModal: React.FC<AppGuideModalProps> = ({
   wegImage,
 }) => {
   const [step, setStep] = useState(0);
+  const [checkingUpdate, setCheckingUpdate] = useState(false);
+  const [updateNote, setUpdateNote] = useState('');
   const touchStartXRef = useRef<number | null>(null);
 
   useEffect(() => {
-    if (open) setStep(0);
+    if (open) {
+      setStep(0);
+      setUpdateNote('');
+    }
   }, [open]);
+
+  const handleManualUpdate = async () => {
+    if (checkingUpdate) return;
+    setCheckingUpdate(true);
+    setUpdateNote('');
+    const res = await forceClearCacheAndUpdate();
+    if (res === 'offline') {
+      setCheckingUpdate(false);
+      setUpdateNote('لا يوجد اتصال بالإنترنت حالياً.');
+    }
+  };
 
   const total = 6;
 
@@ -535,6 +553,19 @@ export const AppGuideModal: React.FC<AppGuideModalProps> = ({
                 <ChevronLeft className="w-4 h-4 shrink-0" />
               )}
             </button>
+          </div>
+
+          <div className="pt-1 border-t border-slate-200/70 flex items-center justify-between gap-2">
+            <button
+              type="button"
+              onClick={() => void handleManualUpdate()}
+              disabled={checkingUpdate}
+              className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-slate-600 hover:text-[#0085AD] disabled:opacity-60 cursor-pointer"
+            >
+              <RefreshCw className={`w-3.5 h-3.5 ${checkingUpdate ? 'animate-spin' : ''}`} />
+              <span>{checkingUpdate ? 'جارٍ التحديث وتنظيف الذاكرة المؤقتة...' : 'تحديث التطبيق وتنظيف الذاكرة المؤقتة'}</span>
+            </button>
+            {updateNote && <span className="text-[11px] font-semibold text-amber-700">{updateNote}</span>}
           </div>
         </div>
       </div>
