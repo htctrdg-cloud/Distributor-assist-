@@ -54,7 +54,7 @@ export const NewUpdatesModal: React.FC<NewUpdatesModalProps> = ({
               <h2 id="new-updates-title" className="text-sm sm:text-base font-bold leading-tight">
                 تحديثات جديدة من المصنعين ({items.length})
               </h2>
-              <p className="text-[11px] text-white/85 leading-snug truncate">
+              <p className="text-[11px] text-white/85 leading-snug mt-0.5">
                 تم جلبها آلياً — أخبار، معارض، ومنتجات جديدة
               </p>
             </div>
@@ -133,14 +133,14 @@ export const NewUpdatesModal: React.FC<NewUpdatesModalProps> = ({
           <button
             type="button"
             onClick={onClose}
-            className="min-h-[40px] flex-1 rounded-xl border border-slate-200 bg-white text-xs font-semibold text-slate-700 hover:bg-slate-100 cursor-pointer"
+            className="min-h-[40px] flex-1 rounded-xl border border-slate-200 bg-white px-2 text-xs font-semibold text-slate-700 hover:bg-slate-100 leading-snug cursor-pointer"
           >
             الاطلاع لاحقاً
           </button>
           <button
             type="button"
             onClick={onDismissAll}
-            className="min-h-[40px] flex-1 rounded-xl bg-[#005B78] hover:bg-[#004961] text-xs font-bold text-white cursor-pointer"
+            className="min-h-[40px] flex-1 rounded-xl bg-[#005B78] hover:bg-[#004961] px-2 text-xs font-bold text-white leading-snug cursor-pointer"
           >
             تم الاطلاع
           </button>

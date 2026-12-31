@@ -28,14 +28,14 @@ export const EntryLoginScreen: React.FC<EntryLoginScreenProps> = ({
       />
 
       {/* Top minimal utility strip */}
-      <header className="relative z-10 pt-safe px-5 pt-4 flex items-center justify-between gap-3">
-        <div className="flex items-center gap-2.5 min-w-0">
+      <header className="relative z-10 pt-safe px-3.5 sm:px-5 pt-4 flex items-center justify-between gap-2.5">
+        <div className="flex items-center gap-2 sm:gap-2.5 min-w-0">
           <img
             src="/icon.svg"
             alt="شعار الموزع"
-            className="w-9 h-9 rounded-xl shrink-0 border border-white/15"
+            className="w-8 h-8 sm:w-9 sm:h-9 rounded-xl shrink-0 border border-white/15"
           />
-          <span className="text-sm font-semibold text-white/90 truncate">
+          <span className="text-[13px] sm:text-sm font-semibold text-white/90 leading-tight">
             بوابة الموزع المعتمد
           </span>
         </div>
@@ -55,7 +55,7 @@ export const EntryLoginScreen: React.FC<EntryLoginScreenProps> = ({
 
             <div className="space-y-2">
               <h1
-                className="text-[clamp(1.25rem,5.4vw,2.4rem)] font-bold text-white leading-tight tracking-tight whitespace-nowrap"
+                className="text-[clamp(1.12rem,5.1vw,2.4rem)] font-bold text-white leading-tight tracking-tight sm:whitespace-nowrap"
                 style={{ fontFamily: 'var(--font-display)' }}
               >
                 أمين محمد اليماني وأخيه

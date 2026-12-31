@@ -344,7 +344,7 @@ export const BrandView: React.FC<BrandViewProps> = ({
                 </span>
               </div>
               <p
-                className="text-[11px] sm:text-xs font-medium truncate leading-snug mt-0.5"
+                className="text-[11px] sm:text-xs font-medium leading-snug mt-0.5"
                 style={{ color: meta.headerAccentText }}
               >
                 <span className="sm:hidden" dir="ltr">
@@ -415,7 +415,7 @@ export const BrandView: React.FC<BrandViewProps> = ({
                     : 'bg-white border border-slate-200 text-slate-800 hover:bg-slate-50'
                 }`}
               >
-                <span className="truncate">{tab.label}</span>
+                <span className="leading-tight text-right">{tab.label}</span>
                 {typeof tab.count === 'number' && (
                   <span
                     className={`text-xs font-bold tabular-nums shrink-0 ${
@@ -536,7 +536,7 @@ export const BrandView: React.FC<BrandViewProps> = ({
                     : 'bg-white border border-slate-200 text-slate-800 hover:bg-slate-50'
                 }`}
               >
-                <span className="truncate">{f.label}</span>
+                <span className="leading-tight text-right">{f.label}</span>
                 <span
                   className={`text-xs tabular-nums shrink-0 ${
                     active ? 'text-[#9EEBFF]' : 'text-slate-500'

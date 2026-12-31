@@ -13,10 +13,11 @@ export const PWAInstallPrompt: React.FC = () => {
       <button
         type="button"
         onClick={() => void install()}
-        className="min-h-[40px] inline-flex items-center gap-1.5 rounded-xl bg-[#0085AD] px-3 py-1.5 text-xs font-bold text-white hover:bg-[#006B8C] active:scale-[0.98] transition-all whitespace-nowrap shrink-0 cursor-pointer shadow-sm"
+        className="min-h-[34px] sm:min-h-[40px] inline-flex items-center gap-1 sm:gap-1.5 rounded-xl bg-[#0085AD] px-2 sm:px-3 py-1 sm:py-1.5 text-[11px] sm:text-xs font-bold text-white hover:bg-[#006B8C] active:scale-[0.98] transition-all whitespace-nowrap shrink-0 cursor-pointer shadow-sm"
       >
         <Download className="w-3.5 h-3.5 shrink-0" />
-        <span>تثبيت التطبيق</span>
+        <span>تثبيت</span>
+        <span className="hidden sm:inline"> التطبيق</span>
       </button>
     );
   }
@@ -26,10 +27,11 @@ export const PWAInstallPrompt: React.FC = () => {
       <button
         type="button"
         onClick={openIOSGuide}
-        className="min-h-[40px] inline-flex items-center gap-1.5 rounded-xl bg-[#0085AD] px-3 py-1.5 text-xs font-bold text-white hover:bg-[#006B8C] active:scale-[0.98] transition-all whitespace-nowrap shrink-0 cursor-pointer shadow-sm"
+        className="min-h-[34px] sm:min-h-[40px] inline-flex items-center gap-1 sm:gap-1.5 rounded-xl bg-[#0085AD] px-2 sm:px-3 py-1 sm:py-1.5 text-[11px] sm:text-xs font-bold text-white hover:bg-[#006B8C] active:scale-[0.98] transition-all whitespace-nowrap shrink-0 cursor-pointer shadow-sm"
       >
         <Download className="w-3.5 h-3.5 shrink-0" />
-        <span>تثبيت التطبيق</span>
+        <span>تثبيت</span>
+        <span className="hidden sm:inline"> التطبيق</span>
       </button>
     );
   }
@@ -83,10 +85,10 @@ export const PWAInstallOverlays: React.FC<PWAInstallOverlaysProps> = ({
               className="w-11 h-11 rounded-xl bg-white p-1 shrink-0 object-contain border border-white/20"
             />
             <div className="min-w-0 flex-1">
-              <div className="text-[13px] font-bold leading-snug truncate">
+              <div className="text-[12.5px] sm:text-[13px] font-bold leading-snug">
                 ثبّت التطبيق كأيقونة على شاشتك
               </div>
-              <div className="text-[11px] text-[#B8E6F7] leading-snug mt-0.5 truncate">
+              <div className="text-[11px] text-[#B8E6F7] leading-snug mt-0.5">
                 {isInstallable
                   ? 'بضغطة واحدة مباشرة بدون الذهاب للإعدادات'
                   : 'إضافة سريعة ومباشرة لشاشة الآيفون الرئيسية'}

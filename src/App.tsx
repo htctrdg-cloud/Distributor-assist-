@@ -116,19 +116,22 @@ function mergeCatalogs(
   existing: LowaraCatalogItem[],
   discovered: Array<{ titleEn: string; url: string; sourcePage: string }>
 ): { merged: LowaraCatalogItem[]; addedCount: number } {
-  const byUrl = new Map<string, LowaraCatalogItem>();
+  const byId = new Map<string, LowaraCatalogItem>();
+  const existingUrls = new Set<string>();
   for (const cat of existing) {
-    byUrl.set(cat.url, cat);
+    byId.set(cat.id, cat);
+    if (cat.url) existingUrls.add(cat.url);
   }
   let addedCount = 0;
   const nowIso = new Date().toISOString();
 
   for (const doc of discovered) {
-    if (!doc.url || byUrl.has(doc.url)) continue;
+    if (!doc.url || existingUrls.has(doc.url)) continue;
     const id = `cat_auto_${Math.abs(
       Array.from(doc.url).reduce((acc, ch) => (acc * 31 + ch.charCodeAt(0)) | 0, 7)
     )}`;
-    byUrl.set(doc.url, {
+    if (byId.has(id)) continue;
+    byId.set(id, {
       id,
       brand: 'lowara',
       titleAr: doc.titleEn,
@@ -141,10 +144,11 @@ function mergeCatalogs(
       archivedAt: nowIso,
       isAutoDiscovered: true,
     });
+    existingUrls.add(doc.url);
     addedCount += 1;
   }
 
-  return { merged: [...byUrl.values()], addedCount };
+  return { merged: [...byId.values()], addedCount };
 }
 
 function hydrateCatalogList(
@@ -203,7 +207,6 @@ function AppContent() {
   });
 
   const [refreshingBrand, setRefreshingBrand] = useState<BrandId | null>(null);
-  const [globalRefreshing, setGlobalRefreshing] = useState(false);
   const [syncingCatalogs, setSyncingCatalogs] = useState(false);
   const [notice, setNotice] = useState('');
   const [newArrivals, setNewArrivals] = useState<FeedItem[]>([]);
@@ -510,25 +513,6 @@ function AppContent() {
     [syncLowaraCatalogs]
   );
 
-  const handleGlobalRefresh = useCallback(async () => {
-    if (!navigator.onLine) {
-      setNotice('لا يوجد اتصال بالإنترنت؛ يتم عرض البيانات المحفوظة على جهازك.');
-      return;
-    }
-    if (globalRefreshing) return;
-    setGlobalRefreshing(true);
-    setNotice('');
-    try {
-      const willReload = await purgeAndCheckAppUpdateForRefresh();
-      if (willReload) return;
-      await checkAllLatestSilently();
-      await syncLowaraCatalogs(true);
-      setNotice('تم تنظيف الكاش القديم وفحص تحديثات التطبيق والمصنعين.');
-    } finally {
-      setGlobalRefreshing(false);
-    }
-  }, [checkAllLatestSilently, globalRefreshing, syncLowaraCatalogs]);
-
   const handleUpdateItem = useCallback((id: string, patch: Partial<FeedItem>) => {
     setFeedItems((prev) => prev.map((item) => (item.id === id ? { ...item, ...patch } : item)));
   }, []);
@@ -652,62 +636,50 @@ function AppContent() {
     <div className="min-h-dvh-safe overflow-x-clip bg-[#EDF1F5] text-[#0B2545] flex flex-col">
       {/* Compact Sticky Executive Header */}
       <header className="sticky top-0 z-30 bg-white/95 backdrop-blur-sm border-b border-slate-200 pt-safe">
-        <div className="mx-auto max-w-5xl px-3.5 sm:px-5 min-h-[62px] py-2 flex items-center justify-between gap-2">
+        <div className="mx-auto max-w-5xl px-2.5 sm:px-5 min-h-[58px] py-2 flex items-center justify-between gap-1.5 sm:gap-2.5">
           <button
             type="button"
             onClick={() => {
               setNotice('');
               setActiveSelection(null);
             }}
-            className="flex items-center gap-2.5 min-w-0 cursor-pointer text-right"
+            className="flex items-center gap-2 sm:gap-2.5 min-w-0 flex-1 cursor-pointer text-right"
           >
             <img
               src="/icon.svg"
               alt="أمين محمد اليماني وأخيه"
-              className="w-9 h-9 rounded-xl shrink-0 border border-slate-200 bg-white"
+              className="w-8 h-8 sm:w-9 sm:h-9 rounded-lg sm:rounded-xl shrink-0 border border-slate-200 bg-white"
             />
-            <div className="min-w-0">
-              <h1 className="text-[15px] sm:text-[17px] font-bold text-[#0B2545] leading-snug truncate">
+            <div className="min-w-0 flex-1">
+              <h1 className="text-[13px] min-[390px]:text-[14px] sm:text-[17px] font-bold text-[#0B2545] leading-tight">
                 أمين محمد اليماني وأخيه
               </h1>
-              <p className="text-xs sm:text-[13px] font-semibold text-slate-600 leading-snug mt-0.5 truncate">
+              <p className="text-[11px] min-[390px]:text-[12px] sm:text-[13px] font-semibold text-slate-600 leading-tight mt-0.5">
                 المدير العام - أمين اليماني
               </p>
             </div>
           </button>
 
-          <div className="flex items-center gap-1.5 shrink-0">
+          <div className="flex items-center gap-1 sm:gap-1.5 shrink-0">
             {newArrivals.length > 0 && (
               <button
                 type="button"
                 onClick={() => setUpdatesModalOpen(true)}
-                className="relative min-h-[40px] min-w-[40px] inline-flex items-center justify-center rounded-xl bg-[#0085AD] hover:bg-[#006B8C] text-white cursor-pointer"
+                className="relative ml-0.5 min-h-[34px] min-w-[34px] sm:min-h-[40px] sm:min-w-[40px] inline-flex items-center justify-center rounded-xl bg-[#0085AD] hover:bg-[#006B8C] text-white cursor-pointer"
                 aria-label={`عرض ${newArrivals.length} تحديثات جديدة`}
                 title="تحديثات جديدة"
               >
                 <Bell className="w-4 h-4" />
-                <span className="absolute -top-1 -left-1 min-w-[18px] h-[18px] rounded-full bg-rose-600 text-[10px] font-bold text-white flex items-center justify-center px-1 tabular-nums">
+                <span className="absolute -top-1.5 -left-1 min-w-[17px] h-[17px] rounded-full bg-rose-600 ring-2 ring-white text-[9px] font-bold text-white flex items-center justify-center px-1 tabular-nums leading-none">
                   {newArrivals.length > 99 ? '99+' : newArrivals.length}
                 </span>
               </button>
             )}
             <PWAInstallPrompt />
-            {!activeSelection && (
-              <button
-                type="button"
-                onClick={() => void handleGlobalRefresh()}
-                disabled={globalRefreshing}
-                className="min-h-[40px] min-w-[40px] inline-flex items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-600 hover:text-[#0085AD] hover:bg-slate-50 cursor-pointer disabled:opacity-60"
-                aria-label="تحديث التطبيق والبيانات وتنظيف الكاش"
-                title="تحديث التطبيق والبيانات"
-              >
-                <RefreshCw className={`w-4 h-4 ${globalRefreshing ? 'animate-spin' : ''}`} />
-              </button>
-            )}
             <button
               type="button"
               onClick={() => setGuideOpen(true)}
-              className="min-h-[40px] min-w-[40px] inline-flex items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-600 hover:text-[#0085AD] hover:bg-slate-50 cursor-pointer"
+              className="min-h-[34px] min-w-[34px] sm:min-h-[40px] sm:min-w-[40px] inline-flex items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-600 hover:text-[#0085AD] hover:bg-slate-50 cursor-pointer"
               aria-label="دليل التطبيق"
               title="دليل التطبيق"
             >
@@ -716,7 +688,7 @@ function AppContent() {
             <button
               type="button"
               onClick={handleExitToEntry}
-              className="min-h-[40px] min-w-[40px] inline-flex items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-600 hover:text-[#0B2545] hover:bg-slate-50 cursor-pointer"
+              className="min-h-[34px] min-w-[34px] sm:min-h-[40px] sm:min-w-[40px] inline-flex items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-600 hover:text-[#0B2545] hover:bg-slate-50 cursor-pointer"
               aria-label="العودة لشاشة الدخول"
               title="شاشة الدخول"
             >
@@ -783,16 +755,16 @@ function AppContent() {
                 </button>
 
                 {/* Inner Bento sub-tiles */}
-                <div className="p-2.5 sm:p-4 flex-1 flex flex-col gap-2 sm:gap-2.5 bg-[#0085AD]">
+                <div className="p-2 sm:p-4 flex-1 flex flex-col gap-2 sm:gap-2.5 bg-[#0085AD]">
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 sm:gap-2">
                     <button
                       type="button"
                       onClick={() => handleOpenBrand('lowara', 'catalogs')}
-                      className="min-h-[44px] rounded-2xl bg-[#006989] hover:bg-[#005A76] border border-white/20 px-2.5 py-2 flex items-center justify-between gap-1.5 text-white transition-colors cursor-pointer"
+                      className="min-h-[44px] rounded-2xl bg-[#006989] hover:bg-[#005A76] border border-white/20 px-2 sm:px-2.5 py-2 flex items-center justify-between gap-1 text-white transition-colors cursor-pointer"
                     >
                       <span className="inline-flex items-center gap-1.5 min-w-0">
                         <BookOpen className="w-3.5 h-3.5 text-[#9EEBFF] shrink-0" />
-                        <span className="text-[11px] sm:text-xs font-semibold truncate">
+                        <span className="text-[11px] sm:text-xs font-semibold leading-tight text-right">
                           الكتالوجات
                         </span>
                       </span>
@@ -804,11 +776,11 @@ function AppContent() {
                     <button
                       type="button"
                       onClick={() => handleOpenBrand('lowara', 'product')}
-                      className="min-h-[44px] rounded-2xl bg-[#006989] hover:bg-[#005A76] border border-white/20 px-2.5 py-2 flex items-center justify-between gap-1.5 text-white transition-colors cursor-pointer"
+                      className="min-h-[44px] rounded-2xl bg-[#006989] hover:bg-[#005A76] border border-white/20 px-2 sm:px-2.5 py-2 flex items-center justify-between gap-1 text-white transition-colors cursor-pointer"
                     >
                       <span className="inline-flex items-center gap-1.5 min-w-0">
                         <Package className="w-3.5 h-3.5 text-[#9EEBFF] shrink-0" />
-                        <span className="text-[11px] sm:text-xs font-semibold truncate">
+                        <span className="text-[11px] sm:text-xs font-semibold leading-tight text-right">
                           المنتجات
                         </span>
                       </span>
@@ -820,11 +792,11 @@ function AppContent() {
                     <button
                       type="button"
                       onClick={() => handleOpenBrand('lowara', 'exhibition')}
-                      className="min-h-[44px] rounded-2xl bg-[#006989] hover:bg-[#005A76] border border-white/20 px-2.5 py-2 flex items-center justify-between gap-1.5 text-white transition-colors cursor-pointer"
+                      className="min-h-[44px] rounded-2xl bg-[#006989] hover:bg-[#005A76] border border-white/20 px-2 sm:px-2.5 py-2 flex items-center justify-between gap-1 text-white transition-colors cursor-pointer"
                     >
                       <span className="inline-flex items-center gap-1.5 min-w-0">
                         <Presentation className="w-3.5 h-3.5 text-[#9EEBFF] shrink-0" />
-                        <span className="text-[11px] sm:text-xs font-semibold truncate">
+                        <span className="text-[11px] sm:text-xs font-semibold leading-tight text-right">
                           المعارض
                         </span>
                       </span>
@@ -836,11 +808,11 @@ function AppContent() {
                     <button
                       type="button"
                       onClick={() => handleOpenBrand('lowara', 'news')}
-                      className="min-h-[44px] rounded-2xl bg-[#006989] hover:bg-[#005A76] border border-white/20 px-2.5 py-2 flex items-center justify-between gap-1.5 text-white transition-colors cursor-pointer"
+                      className="min-h-[44px] rounded-2xl bg-[#006989] hover:bg-[#005A76] border border-white/20 px-2 sm:px-2.5 py-2 flex items-center justify-between gap-1 text-white transition-colors cursor-pointer"
                     >
                       <span className="inline-flex items-center gap-1.5 min-w-0">
                         <Newspaper className="w-3.5 h-3.5 text-[#9EEBFF] shrink-0" />
-                        <span className="text-[11px] sm:text-xs font-semibold truncate">
+                        <span className="text-[11px] sm:text-xs font-semibold leading-tight text-right">
                           الأخبار
                         </span>
                       </span>
@@ -852,11 +824,11 @@ function AppContent() {
                     <button
                       type="button"
                       onClick={() => handleOpenBrand('lowara', 'case_study')}
-                      className="sm:col-span-2 min-h-[44px] rounded-2xl bg-[#006989] hover:bg-[#005A76] border border-white/20 px-2.5 py-2 flex items-center justify-between gap-1.5 text-white transition-colors cursor-pointer"
+                      className="sm:col-span-2 min-h-[44px] rounded-2xl bg-[#006989] hover:bg-[#005A76] border border-white/20 px-2 sm:px-2.5 py-2 flex items-center justify-between gap-1 text-white transition-colors cursor-pointer"
                     >
                       <span className="inline-flex items-center gap-1.5 min-w-0">
                         <Briefcase className="w-3.5 h-3.5 text-[#9EEBFF] shrink-0" />
-                        <span className="text-[11px] sm:text-xs font-semibold truncate">
+                        <span className="text-[11px] sm:text-xs font-semibold leading-tight text-right">
                           الحالات والنشرات
                         </span>
                       </span>
@@ -869,9 +841,9 @@ function AppContent() {
                   <button
                     type="button"
                     onClick={() => handleOpenBrand('lowara', 'all')}
-                    className="mt-auto min-h-[44px] w-full rounded-2xl bg-white text-[#005B78] hover:bg-[#ECFAFE] px-3 py-2 flex items-center justify-between gap-1.5 text-[11px] sm:text-xs font-bold transition-colors cursor-pointer shadow-sm"
+                    className="mt-auto min-h-[44px] w-full rounded-2xl bg-white text-[#005B78] hover:bg-[#ECFAFE] px-2.5 sm:px-3 py-2 flex items-center justify-between gap-1.5 text-[11px] sm:text-xs font-bold transition-colors cursor-pointer shadow-sm"
                   >
-                    <span className="truncate">دخول مصنع لوارا</span>
+                    <span className="leading-tight text-right">دخول مصنع لوارا</span>
                     <ArrowLeft className="w-4 h-4 shrink-0" />
                   </button>
                 </div>
@@ -895,7 +867,7 @@ function AppContent() {
                   <div className="absolute bottom-2.5 right-3 left-3 text-white">
                     <div className="text-lg sm:text-2xl font-bold leading-tight">ويج</div>
                     <div
-                      className="text-[10px] sm:text-xs font-semibold text-[#E6E8EB] mt-0.5 truncate"
+                      className="text-[10px] sm:text-xs font-semibold text-[#E6E8EB] mt-0.5 leading-tight"
                       dir="ltr"
                     >
                       WEG · CFW500 · 50 Hz
@@ -904,16 +876,16 @@ function AppContent() {
                 </button>
 
                 {/* Inner Bento sub-tiles mirroring CFW500 industrial graphite + ivory */}
-                <div className="p-2.5 sm:p-4 flex-1 flex flex-col gap-2 sm:gap-2.5 bg-[#262B31]">
+                <div className="p-2 sm:p-4 flex-1 flex flex-col gap-2 sm:gap-2.5 bg-[#262B31]">
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 sm:gap-2">
                     <button
                       type="button"
                       onClick={() => handleOpenBrand('weg', 'catalogs')}
-                      className="min-h-[44px] rounded-2xl bg-[#E6E8EB] hover:bg-white border border-[#C9CFD6] px-2.5 py-2 flex items-center justify-between gap-1.5 text-[#191D22] transition-colors cursor-pointer"
+                      className="min-h-[44px] rounded-2xl bg-[#E6E8EB] hover:bg-white border border-[#C9CFD6] px-2 sm:px-2.5 py-2 flex items-center justify-between gap-1 text-[#191D22] transition-colors cursor-pointer"
                     >
                       <span className="inline-flex items-center gap-1.5 min-w-0">
                         <BookOpen className="w-3.5 h-3.5 text-[#0064A6] shrink-0" />
-                        <span className="text-[11px] sm:text-xs font-bold truncate">
+                        <span className="text-[11px] sm:text-xs font-bold leading-tight text-right">
                           الكتالوجات
                         </span>
                       </span>
@@ -925,11 +897,11 @@ function AppContent() {
                     <button
                       type="button"
                       onClick={() => handleOpenBrand('weg', 'product')}
-                      className="min-h-[44px] rounded-2xl bg-[#E6E8EB] hover:bg-white border border-[#C9CFD6] px-2.5 py-2 flex items-center justify-between gap-1.5 text-[#191D22] transition-colors cursor-pointer"
+                      className="min-h-[44px] rounded-2xl bg-[#E6E8EB] hover:bg-white border border-[#C9CFD6] px-2 sm:px-2.5 py-2 flex items-center justify-between gap-1 text-[#191D22] transition-colors cursor-pointer"
                     >
                       <span className="inline-flex items-center gap-1.5 min-w-0">
                         <Package className="w-3.5 h-3.5 text-[#0064A6] shrink-0" />
-                        <span className="text-[11px] sm:text-xs font-bold truncate">
+                        <span className="text-[11px] sm:text-xs font-bold leading-tight text-right">
                           المنتجات
                         </span>
                       </span>
@@ -941,11 +913,11 @@ function AppContent() {
                     <button
                       type="button"
                       onClick={() => handleOpenBrand('weg', 'exhibition')}
-                      className="min-h-[44px] rounded-2xl bg-[#E6E8EB] hover:bg-white border border-[#C9CFD6] px-2.5 py-2 flex items-center justify-between gap-1.5 text-[#191D22] transition-colors cursor-pointer"
+                      className="min-h-[44px] rounded-2xl bg-[#E6E8EB] hover:bg-white border border-[#C9CFD6] px-2 sm:px-2.5 py-2 flex items-center justify-between gap-1 text-[#191D22] transition-colors cursor-pointer"
                     >
                       <span className="inline-flex items-center gap-1.5 min-w-0">
                         <Presentation className="w-3.5 h-3.5 text-[#0064A6] shrink-0" />
-                        <span className="text-[11px] sm:text-xs font-bold truncate">
+                        <span className="text-[11px] sm:text-xs font-bold leading-tight text-right">
                           المعارض
                         </span>
                       </span>
@@ -957,11 +929,11 @@ function AppContent() {
                     <button
                       type="button"
                       onClick={() => handleOpenBrand('weg', 'news')}
-                      className="min-h-[44px] rounded-2xl bg-[#E6E8EB] hover:bg-white border border-[#C9CFD6] px-2.5 py-2 flex items-center justify-between gap-1.5 text-[#191D22] transition-colors cursor-pointer"
+                      className="min-h-[44px] rounded-2xl bg-[#E6E8EB] hover:bg-white border border-[#C9CFD6] px-2 sm:px-2.5 py-2 flex items-center justify-between gap-1 text-[#191D22] transition-colors cursor-pointer"
                     >
                       <span className="inline-flex items-center gap-1.5 min-w-0">
                         <Newspaper className="w-3.5 h-3.5 text-[#0064A6] shrink-0" />
-                        <span className="text-[11px] sm:text-xs font-bold truncate">
+                        <span className="text-[11px] sm:text-xs font-bold leading-tight text-right">
                           الأخبار
                         </span>
                       </span>
@@ -973,11 +945,11 @@ function AppContent() {
                     <button
                       type="button"
                       onClick={() => handleOpenBrand('weg', 'case_study')}
-                      className="sm:col-span-2 min-h-[44px] rounded-2xl bg-[#E6E8EB] hover:bg-white border border-[#C9CFD6] px-2.5 py-2 flex items-center justify-between gap-1.5 text-[#191D22] transition-colors cursor-pointer"
+                      className="sm:col-span-2 min-h-[44px] rounded-2xl bg-[#E6E8EB] hover:bg-white border border-[#C9CFD6] px-2 sm:px-2.5 py-2 flex items-center justify-between gap-1 text-[#191D22] transition-colors cursor-pointer"
                     >
                       <span className="inline-flex items-center gap-1.5 min-w-0">
                         <Briefcase className="w-3.5 h-3.5 text-[#0064A6] shrink-0" />
-                        <span className="text-[11px] sm:text-xs font-bold truncate">
+                        <span className="text-[11px] sm:text-xs font-bold leading-tight text-right">
                           الحالات والنشرات
                         </span>
                       </span>
@@ -990,9 +962,9 @@ function AppContent() {
                   <button
                     type="button"
                     onClick={() => handleOpenBrand('weg', 'all')}
-                    className="mt-auto min-h-[44px] w-full rounded-2xl bg-[#0064A6] hover:bg-[#00538A] text-white px-3 py-2 flex items-center justify-between gap-1.5 text-[11px] sm:text-xs font-bold transition-colors cursor-pointer shadow-sm"
+                    className="mt-auto min-h-[44px] w-full rounded-2xl bg-[#0064A6] hover:bg-[#00538A] text-white px-2.5 sm:px-3 py-2 flex items-center justify-between gap-1.5 text-[11px] sm:text-xs font-bold transition-colors cursor-pointer shadow-sm"
                   >
-                    <span className="truncate">دخول مصنع ويج</span>
+                    <span className="leading-tight text-right">دخول مصنع ويج</span>
                     <ArrowLeft className="w-4 h-4 shrink-0" />
                   </button>
                 </div>

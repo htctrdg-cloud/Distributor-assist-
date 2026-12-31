@@ -38,11 +38,11 @@ interface GuideSlide {
 }
 
 const IPhoneInstallSvg: React.FC = () => (
-  <div className="h-44 sm:h-48 w-full flex items-center justify-center gap-3 sm:gap-5 px-3">
+  <div className="h-44 sm:h-48 w-full flex items-center justify-center gap-2.5 sm:gap-5 px-2.5 sm:px-3">
     {/* Phone mockup with Safari Share icon */}
     <svg
       viewBox="0 0 150 185"
-      className="h-40 sm:h-44 w-auto drop-shadow-[0_14px_26px_rgba(0,0,0,0.35)] shrink-0"
+      className="h-36 sm:h-44 w-auto drop-shadow-[0_14px_26px_rgba(0,0,0,0.35)] shrink-0"
       role="img"
       aria-label="خطوات التثبيت على آيفون عبر متصفح Safari"
     >
@@ -94,11 +94,11 @@ const IPhoneInstallSvg: React.FC = () => (
 );
 
 const AndroidInstallSvg: React.FC = () => (
-  <div className="h-44 sm:h-48 w-full flex items-center justify-center gap-3 sm:gap-5 px-3">
+  <div className="h-44 sm:h-48 w-full flex items-center justify-center gap-2.5 sm:gap-5 px-2.5 sm:px-3">
     {/* Android / Samsung phone mockup with Chrome 3-dots menu */}
     <svg
       viewBox="0 0 150 185"
-      className="h-40 sm:h-44 w-auto drop-shadow-[0_14px_26px_rgba(0,0,0,0.38)] shrink-0"
+      className="h-36 sm:h-44 w-auto drop-shadow-[0_14px_26px_rgba(0,0,0,0.38)] shrink-0"
       role="img"
       aria-label="خطوات التثبيت على أندرويد وسامسونج عبر متصفح Chrome"
     >
@@ -555,17 +555,17 @@ export const AppGuideModal: React.FC<AppGuideModalProps> = ({
             </button>
           </div>
 
-          <div className="pt-1 border-t border-slate-200/70 flex items-center justify-between gap-2">
+          <div className="pt-1 border-t border-slate-200/70 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1.5">
             <button
               type="button"
               onClick={() => void handleManualUpdate()}
               disabled={checkingUpdate}
-              className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-slate-600 hover:text-[#0085AD] disabled:opacity-60 cursor-pointer"
+              className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-slate-600 hover:text-[#0085AD] disabled:opacity-60 cursor-pointer text-right leading-snug"
             >
-              <RefreshCw className={`w-3.5 h-3.5 ${checkingUpdate ? 'animate-spin' : ''}`} />
+              <RefreshCw className={`w-3.5 h-3.5 shrink-0 ${checkingUpdate ? 'animate-spin' : ''}`} />
               <span>{checkingUpdate ? 'جارٍ التحديث وتنظيف الذاكرة المؤقتة...' : 'تحديث التطبيق وتنظيف الذاكرة المؤقتة'}</span>
             </button>
-            {updateNote && <span className="text-[11px] font-semibold text-amber-700">{updateNote}</span>}
+            {updateNote && <span className="text-[11px] font-semibold text-amber-700 leading-snug">{updateNote}</span>}
           </div>
         </div>
       </div>

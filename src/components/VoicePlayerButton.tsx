@@ -46,7 +46,7 @@ export const VoicePlayerButton: React.FC<VoicePlayerButtonProps> = ({
       ) : (
         <Volume2 className="w-4 h-4 shrink-0" />
       )}
-      <span className="truncate">{isLoading ? 'جاري التحميل...' : isPlaying ? 'إيقاف' : label}</span>
+      <span className="leading-tight text-center">{isLoading ? 'جاري التحميل...' : isPlaying ? 'إيقاف' : label}</span>
     </button>
   );
 };
