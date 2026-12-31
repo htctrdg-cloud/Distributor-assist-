@@ -172,3 +172,178 @@ export async function summarizeClientFallback(payload: {
   lines.push(usageHint);
   return lines.join('\n\n');
 }
+
+export interface FallbackFeedItem {
+  id: string;
+  brand: 'lowara' | 'weg';
+  kind: 'product' | 'exhibition' | 'news' | 'case_study';
+  titleEn: string;
+  excerptEn: string;
+  exhibitionShowcaseEn?: string;
+  sourceUrl: string;
+  publishedAt: string;
+  year: number;
+}
+
+function unwrapRedirectUrl(rawUrl: string): string {
+  const clean = (rawUrl || '').trim();
+  if (!clean) return '';
+  try {
+    const parsed = new URL(clean);
+    if (/bing\.com$/i.test(parsed.hostname) && parsed.pathname.includes('apiclick.aspx')) {
+      const target = parsed.searchParams.get('url');
+      if (target && /^https?:\/\//i.test(target)) return target;
+    }
+  } catch {
+    // keep rawUrl
+  }
+  return clean;
+}
+
+function stripTagsClient(html: string): string {
+  return (html || '')
+    .replace(/<[^>]+>/g, ' ')
+    .replace(/&amp;/g, '&')
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>')
+    .replace(/&quot;/g, '"')
+    .replace(/&#39;|&apos;|&#8217;/g, "'")
+    .replace(/&nbsp;/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+function classifyClientKind(title: string, text: string): FallbackFeedItem['kind'] {
+  const combined = `${title} ${text}`.toLowerCase();
+  if (/\b(case study|case-study|bulletin|whitepaper|application note|retrofits|modernise|cement facility|pipeline)\b/.test(combined)) {
+    return 'case_study';
+  }
+  if (/\b(expo|exhibition|trade show|adipec|wetex|ifat|mce|weftec|hillhead|stand|hall|booth|showcase)\b/.test(combined)) {
+    return 'exhibition';
+  }
+  if (/\b(award|acqui|partner|named|appoint|report|results|sustainability)\b/.test(title.toLowerCase())) {
+    return 'news';
+  }
+  if (/\b(launch|new product|series|motor|pump|drive|inverter|vfd|soft starter|ie5|ie4|w22|w51|w80|cfw|ssw|e-sv|e-nsc|e-hm|hydrovar|submersible|borehole)\b/.test(combined)) {
+    return 'product';
+  }
+  return 'news';
+}
+
+function hashFeedId(brand: string, url: string): string {
+  let h1 = 5381;
+  let h2 = 52711;
+  for (let i = 0; i < url.length; i += 1) {
+    const ch = url.charCodeAt(i);
+    h1 = (h1 * 33) ^ ch;
+    h2 = (h2 * 33) ^ (ch + i);
+  }
+  return `${brand}_${(h1 >>> 0).toString(36)}${(h2 >>> 0).toString(36)}`;
+}
+
+export async function fetchLatestFeedsClientFallback(
+  brandFilter?: 'lowara' | 'weg'
+): Promise<FallbackFeedItem[]> {
+  const sources: Array<{ brand: 'lowara' | 'weg'; rssUrl: string }> = [];
+  if (!brandFilter || brandFilter === 'weg') {
+    sources.push(
+      { brand: 'weg', rssUrl: 'https://wegpress.net/feed/' },
+      {
+        brand: 'weg',
+        rssUrl: 'https://www.bing.com/news/search?q=WEG+motors+OR+CFW500&format=rss&setlang=en',
+      }
+    );
+  }
+  if (!brandFilter || brandFilter === 'lowara') {
+    sources.push({
+      brand: 'lowara',
+      rssUrl: 'https://www.bing.com/news/search?q=Lowara+OR+Xylem+pumps&format=rss&setlang=en',
+    });
+  }
+
+  const collected: FallbackFeedItem[] = [];
+  const seenUrls = new Set<string>();
+  const seenTitles = new Set<string>();
+
+  await Promise.all(
+    sources.map(async (src) => {
+      try {
+        const apiUrl = `https://api.rss2json.com/v1/api.json?rss_url=${encodeURIComponent(src.rssUrl)}`;
+        const resp = await fetch(apiUrl, { signal: AbortSignal.timeout(10000) });
+        if (!resp.ok) return;
+        const data = (await resp.json()) as {
+          status?: string;
+          items?: Array<{
+            title?: string;
+            link?: string;
+            pubDate?: string;
+            description?: string;
+            content?: string;
+          }>;
+        };
+        if (data.status !== 'ok' || !Array.isArray(data.items)) return;
+
+        for (const raw of data.items) {
+          const titleEn = stripTagsClient(raw.title || '').slice(0, 260);
+          const sourceUrl = unwrapRedirectUrl(raw.link || '').slice(0, 500);
+          if (!titleEn || !sourceUrl || !/^https?:\/\//i.test(sourceUrl)) continue;
+          if (
+            /\b(se incorpora|celebra su|se traslada|nuevas oficinas|nueva sede|form 10-k|proxy statement|untitled)\b/i.test(
+              titleEn
+            )
+          ) {
+            continue;
+          }
+
+          const parsedDate = raw.pubDate ? new Date(raw.pubDate.replace(' ', 'T')) : null;
+          const validDate = parsedDate && !Number.isNaN(parsedDate.getTime()) ? parsedDate : null;
+          const year = validDate ? validDate.getFullYear() : 2026;
+          if (year < 2026) continue;
+
+          const excerptEn = stripTagsClient(raw.content || raw.description || titleEn).slice(0, 2000);
+          if (
+            src.brand === 'lowara' &&
+            !/\b(lowara|xylem|hydrovar|ifat|mce|weftec|evoqua|submersible|borehole|e-sv|e-nsc|e-hm|pump|water)\b/i.test(
+              `${titleEn} ${excerptEn}`
+            )
+          ) {
+            continue;
+          }
+          if (
+            src.brand === 'weg' &&
+            !/\b(weg|cfw|ssw|w22|w51|w80|motor|drive|inverter|generator|automation)\b/i.test(
+              `${titleEn} ${excerptEn}`
+            )
+          ) {
+            continue;
+          }
+
+          const normTitle = `${src.brand}:${titleEn.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim()}`;
+          if (seenUrls.has(sourceUrl) || seenTitles.has(normTitle)) continue;
+          seenUrls.add(sourceUrl);
+          seenTitles.add(normTitle);
+
+          const kind = classifyClientKind(titleEn, excerptEn);
+          collected.push({
+            id: hashFeedId(src.brand, sourceUrl),
+            brand: src.brand,
+            kind,
+            titleEn,
+            excerptEn: excerptEn || titleEn,
+            exhibitionShowcaseEn: kind === 'exhibition' ? excerptEn.slice(0, 800) : undefined,
+            sourceUrl,
+            publishedAt: validDate ? validDate.toISOString() : new Date().toISOString(),
+            year,
+          });
+        }
+      } catch {
+        // Skip failing backup source silently and continue with others
+      }
+    })
+  );
+
+  return collected.sort(
+    (a, b) => new Date(b.publishedAt).getTime() - new Date(a.publishedAt).getTime()
+  );
+}
+

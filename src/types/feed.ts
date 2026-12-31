@@ -33,6 +33,7 @@ export interface LowaraCatalogItem {
   descriptionAr: string;
   descriptionEn: string;
   url: string;
+  backupUrl?: string;
   formatLabel: string;
   archivedAt: string;
   isAutoDiscovered?: boolean;

@@ -19,7 +19,7 @@ import { NewUpdatesModal } from './components/NewUpdatesModal';
 import { AppGuideModal } from './components/AppGuideModal';
 import { useOnlineStatus } from './hooks/useOnlineStatus';
 import { usePWAInstall } from './hooks/usePWAInstall';
-import { isJsonResponse } from './lib/staticFallback';
+import { fetchLatestFeedsClientFallback, isJsonResponse } from './lib/staticFallback';
 import {
   INITIAL_FEED_ITEMS,
   INITIAL_LOWARA_CATALOGS,
@@ -34,7 +34,7 @@ const STORAGE_KEYS = {
   entered: 'mosaed_v3_entered_session',
   guideSeen: 'mosaed_v1_guide_seen',
   feed: 'mosaed_v9_feed_items',
-  lowaraCatalogs: 'mosaed_v7_lowara_catalogs_50hz_en',
+  lowaraCatalogs: 'mosaed_v8_lowara_catalogs_direct_pdf',
   wegCatalogs: 'mosaed_v8_weg_catalogs_static_pdf',
   catalogSync: 'mosaed_v7_lowara_catalog_sync_50hz_en',
   feedSync: 'mosaed_v9_last_feed_sync',
@@ -308,21 +308,42 @@ function AppContent() {
       );
       const existingUrlSet = new Set(existingUrls);
 
-      const resp = await fetch('/api/feed/latest', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ existingUrls }),
-      });
-      if (!resp.ok || !isJsonResponse(resp)) return;
-      const data = (await resp.json()) as { items?: FeedItem[]; checkedAt?: string };
-      const freshItems = (data.items || []).filter((it) => {
+      let incomingItems: FeedItem[] = [];
+      let checkedAt: string | undefined;
+      try {
+        const resp = await fetch('/api/feed/latest', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ existingUrls }),
+        });
+        if (resp.ok && isJsonResponse(resp)) {
+          const data = (await resp.json()) as {
+            items?: FeedItem[];
+            checkedAt?: string;
+            sourcesChecked?: number;
+          };
+          incomingItems = data.items || [];
+          checkedAt = data.checkedAt;
+          if (incomingItems.length === 0 && data.sourcesChecked === 0) {
+            incomingItems = await fetchLatestFeedsClientFallback();
+          }
+        } else {
+          incomingItems = await fetchLatestFeedsClientFallback();
+          checkedAt = new Date().toISOString();
+        }
+      } catch {
+        incomingItems = await fetchLatestFeedsClientFallback();
+        checkedAt = new Date().toISOString();
+      }
+
+      const freshItems = incomingItems.filter((it) => {
         const key = `${it.brand}:${it.titleEn.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim()}`;
         return !existingUrlSet.has(it.sourceUrl) && !existingTitleKeys.has(key);
       });
 
-      if (data.checkedAt) {
+      if (checkedAt) {
         try {
-          localStorage.setItem(STORAGE_KEYS.feedSync, data.checkedAt);
+          localStorage.setItem(STORAGE_KEYS.feedSync, checkedAt);
         } catch {
           // ignore
         }
@@ -378,21 +399,31 @@ function AppContent() {
         );
         const existingUrlSet = new Set(existingUrls);
 
-        const resp = await fetch('/api/feed/latest', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ brand, existingUrls }),
-        });
-        if (!isJsonResponse(resp)) {
-          setNotice('القائمة محدّثة وتعرض جميع الأخبار ودراسات الحالات والكتالوجات المحفوظة في التطبيق.');
-          return;
-        }
-        const data = (await resp.json()) as { items?: FeedItem[]; error?: string };
-        if (!resp.ok) {
-          throw new Error(data.error || 'تعذر جلب التحديثات حالياً.');
+        let incomingItems: FeedItem[] = [];
+        try {
+          const resp = await fetch('/api/feed/latest', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ brand, existingUrls }),
+          });
+          if (resp.ok && isJsonResponse(resp)) {
+            const data = (await resp.json()) as {
+              items?: FeedItem[];
+              error?: string;
+              sourcesChecked?: number;
+            };
+            incomingItems = data.items || [];
+            if (incomingItems.length === 0 && data.sourcesChecked === 0) {
+              incomingItems = await fetchLatestFeedsClientFallback(brand);
+            }
+          } else {
+            incomingItems = await fetchLatestFeedsClientFallback(brand);
+          }
+        } catch {
+          incomingItems = await fetchLatestFeedsClientFallback(brand);
         }
 
-        const newItems = (data.items || []).filter((it) => {
+        const newItems = incomingItems.filter((it) => {
           const normTitle = it.titleEn.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
           return !existingUrlSet.has(it.sourceUrl) && !existingTitleKeys.has(normTitle);
         });

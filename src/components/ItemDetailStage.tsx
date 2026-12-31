@@ -272,8 +272,20 @@ export const ItemDetailStage: React.FC<ItemDetailStageProps> = ({
       } else {
         setInfoMsg('تم تنزيل الملف بجودة عالية داخل جهازك.');
       }
-    } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : 'تعذر تنزيل الملف حالياً.');
+    } catch {
+      const targetUrl = catalogItem.url || catalogItem.backupUrl || '';
+      if (targetUrl) {
+        const directLink = document.createElement('a');
+        directLink.href = targetUrl;
+        directLink.target = '_blank';
+        directLink.rel = 'noreferrer';
+        document.body.appendChild(directLink);
+        directLink.click();
+        directLink.remove();
+        setInfoMsg('تم فتح ملف الـ PDF الرسمي مباشرة كمسار بديل.');
+      } else {
+        setErrorMsg('تعذر تنزيل الملف حالياً.');
+      }
     } finally {
       setDownloading(false);
     }
@@ -498,22 +510,44 @@ export const ItemDetailStage: React.FC<ItemDetailStageProps> = ({
           )}
 
           {catalogItem && (
-            <div className="w-full sm:w-auto">
+            <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
               {isDirectPdf ? (
-                <button
-                  type="button"
-                  onClick={() => void handleCompressedDownload()}
-                  disabled={downloading}
-                  className="min-h-[42px] w-full sm:w-auto inline-flex items-center justify-center gap-1.5 rounded-xl px-4 text-xs font-bold text-white cursor-pointer disabled:opacity-60"
-                  style={{ backgroundColor: accentColor }}
-                >
-                  {downloading ? (
-                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                  ) : (
-                    <Download className="w-3.5 h-3.5" />
+                <>
+                  <button
+                    type="button"
+                    onClick={() => void handleCompressedDownload()}
+                    disabled={downloading}
+                    className="min-h-[42px] flex-1 sm:flex-initial inline-flex items-center justify-center gap-1.5 rounded-xl px-4 text-xs font-bold text-white cursor-pointer disabled:opacity-60"
+                    style={{ backgroundColor: accentColor }}
+                  >
+                    {downloading ? (
+                      <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                    ) : (
+                      <Download className="w-3.5 h-3.5" />
+                    )}
+                    <span>{downloading ? 'جاري الضغط والتحميل...' : 'تنزيل مضغوط (جودة عالية)'}</span>
+                  </button>
+                  <a
+                    href={sourceUrl}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="min-h-[42px] inline-flex items-center justify-center gap-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 px-3.5 text-xs font-semibold text-[#0B2545]"
+                  >
+                    <span>فتح PDF مباشر</span>
+                    <ExternalLink className="w-3.5 h-3.5" style={{ color: accentColor }} />
+                  </a>
+                  {catalogItem.backupUrl && (
+                    <a
+                      href={catalogItem.backupUrl}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="min-h-[42px] inline-flex items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 px-3.5 text-xs font-semibold text-[#0B2545]"
+                    >
+                      <span>رابط بديل</span>
+                      <ExternalLink className="w-3.5 h-3.5 text-slate-500" />
+                    </a>
                   )}
-                  <span>{downloading ? 'جاري الضغط والتحميل...' : 'تنزيل مضغوط (جودة عالية)'}</span>
-                </button>
+                </>
               ) : (
                 <a
                   href={sourceUrl}

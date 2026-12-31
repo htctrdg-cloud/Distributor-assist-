@@ -215,6 +215,19 @@ interface FeedOutputItem {
   year: number;
 }
 
+function unwrapBingRedirect(rawUrl: string): string {
+  try {
+    const parsed = new URL(rawUrl);
+    if (/bing\.com$/i.test(parsed.hostname) && parsed.pathname.includes('apiclick.aspx')) {
+      const target = parsed.searchParams.get('url');
+      if (target && /^https?:\/\//i.test(target)) return target;
+    }
+  } catch {
+    // keep rawUrl
+  }
+  return rawUrl;
+}
+
 function parseRssXml(xml: string, brand: 'lowara' | 'weg'): FeedOutputItem[] {
   const items: FeedOutputItem[] = [];
   const blocks = xml.match(/<item[\s>][\s\S]*?<\/item>/gi) || [];
@@ -230,7 +243,8 @@ function parseRssXml(xml: string, brand: 'lowara' | 'weg'): FeedOutputItem[] {
     );
 
     const titleEn = titleMatch ? stripHtml(titleMatch[1]).slice(0, 260) : '';
-    const sourceUrl = linkMatch ? decodeXmlEntities(linkMatch[1]).trim().slice(0, 500) : '';
+    const rawLink = linkMatch ? decodeXmlEntities(linkMatch[1]).trim() : '';
+    const sourceUrl = unwrapBingRedirect(rawLink).slice(0, 500);
     const pubRaw = pubDateMatch ? decodeXmlEntities(pubDateMatch[1]).trim() : '';
     const parsedDate = pubRaw ? new Date(pubRaw) : null;
     const isValidDate = parsedDate && !Number.isNaN(parsedDate.getTime());
@@ -281,6 +295,55 @@ function parseRssXml(xml: string, brand: 'lowara' | 'weg'): FeedOutputItem[] {
     });
   }
 
+  return items;
+}
+
+// Independent HTML backup scraper for Xylem UK Newsroom when RSS aggregators throttle or fail
+async function scrapeXylemNewsroom(): Promise<FeedOutputItem[]> {
+  const items: FeedOutputItem[] = [];
+  try {
+    const resp = await fetch('https://www.xylem.com/en-uk/about-xylem/newsroom/', {
+      headers: {
+        'User-Agent':
+          'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36',
+        Accept: 'text/html,application/xhtml+xml;q=0.9,*/*;q=0.8',
+      },
+      signal: AbortSignal.timeout(10000),
+    });
+    if (!resp.ok) return items;
+    const html = await resp.text();
+    const seen = new Set<string>();
+    const linkMatches = html.matchAll(/<a[^>]+href="([^"]*\/about-xylem\/newsroom\/[^"]+)"[^>]*>([\s\S]*?)<\/a>/gi);
+    for (const m of linkMatches) {
+      const rawHref = m[1];
+      const titleEn = stripHtml(m[2]).slice(0, 240);
+      if (titleEn.length < 22 || titleEn.length > 220) continue;
+      if (/read more|view all|press kit|media contact|newsroom home/i.test(titleEn)) continue;
+      const sourceUrl = rawHref.startsWith('http') ? rawHref : `https://www.xylem.com${rawHref}`;
+      if (seen.has(sourceUrl) || /\/newsroom\/?$/i.test(sourceUrl)) continue;
+      seen.add(sourceUrl);
+      if (!/\b(xylem|lowara|water|pump|treatment|hydrovar|weftec|ifat|mce|sustain|digital|utility)\b/i.test(titleEn)) {
+        continue;
+      }
+      const yearMatch = sourceUrl.match(/\b(202[6-9])\b/) || titleEn.match(/\b(202[6-9])\b/);
+      const year = yearMatch ? Number(yearMatch[1]) : new Date().getFullYear();
+      if (year < 2026) continue;
+      const hash = crypto.createHash('sha256').update(sourceUrl).digest('hex').slice(0, 16);
+      items.push({
+        id: `lowara_${hash}`,
+        brand: 'lowara',
+        kind: classifyItemKind(titleEn, titleEn, []),
+        titleEn,
+        excerptEn: titleEn,
+        sourceUrl,
+        publishedAt: new Date().toISOString(),
+        year,
+      });
+      if (items.length >= 10) break;
+    }
+  } catch {
+    // Graceful fallback if Xylem newsroom is temporarily unreachable
+  }
   return items;
 }
 
@@ -420,13 +483,27 @@ async function createServer() {
             url: p === 1 ? 'https://wegpress.net/feed/' : `https://wegpress.net/feed/?paged=${p}`,
           });
         }
-        sources.push({
-          brand: 'weg',
-          url: 'https://wegpress.net/feed/?s=case+study',
-        });
+        sources.push(
+          {
+            brand: 'weg',
+            url: 'https://wegpress.net/feed/?s=case+study',
+          },
+          {
+            brand: 'weg',
+            url: `https://www.bing.com/news/search?q=WEG+motors+OR+CFW500+OR+W22&format=rss&setlang=en`,
+          },
+          {
+            brand: 'weg',
+            url: `https://news.google.com/rss/search?q=%22WEG%22+(CFW500+OR+W22+OR+SSW900)+(2026+OR+${currentYear})&hl=en-US&gl=US&ceid=US:en`,
+          }
+        );
       }
       if (!brandFilter || brandFilter === 'lowara') {
         sources.push(
+          {
+            brand: 'lowara',
+            url: `https://www.bing.com/news/search?q=Lowara+OR+Xylem+pumps&format=rss&setlang=en`,
+          },
           {
             brand: 'lowara',
             url: `https://news.google.com/rss/search?q=site:xylem.com+(lowara+OR+IFAT+OR+MCE+OR+WEFTEC+OR+hydrovar+OR+submersible+OR+acquisition+OR+multipack)+(2026+OR+${currentYear})&hl=en-US&gl=US&ceid=US:en`,
@@ -445,6 +522,23 @@ async function createServer() {
       const collected: FeedOutputItem[] = [];
       const seenUrls = new Set<string>();
       const seenTitles = new Set<string>();
+      let sourcesChecked = 0;
+
+      const pushUniqueItems = (parsed: FeedOutputItem[]) => {
+        for (const item of parsed) {
+          const normTitle = item.titleEn.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+          if (
+            seenUrls.has(item.sourceUrl) ||
+            existingUrls.has(item.sourceUrl) ||
+            seenTitles.has(`${item.brand}:${normTitle}`)
+          ) {
+            continue;
+          }
+          seenUrls.add(item.sourceUrl);
+          seenTitles.add(`${item.brand}:${normTitle}`);
+          collected.push(item);
+        }
+      };
 
       for (const src of sources) {
         try {
@@ -453,29 +547,27 @@ async function createServer() {
               'User-Agent': 'Mozilla/5.0 (compatible; MosaedDistributor/4.0)',
               Accept: 'application/rss+xml, application/xml, text/xml;q=0.9, */*;q=0.8',
             },
-            signal: AbortSignal.timeout(12000),
+            signal: AbortSignal.timeout(10000),
           });
           if (!resp.ok) continue;
           const xml = await resp.text();
-          const parsed = parseRssXml(xml, src.brand);
-          for (const item of parsed) {
-            const normTitle = item.titleEn.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
-            if (
-              seenUrls.has(item.sourceUrl) ||
-              existingUrls.has(item.sourceUrl) ||
-              seenTitles.has(`${item.brand}:${normTitle}`)
-            ) {
-              continue;
-            }
-            seenUrls.add(item.sourceUrl);
-            seenTitles.add(`${item.brand}:${normTitle}`);
-            collected.push(item);
-          }
+          if (!xml.includes('<item')) continue;
+          sourcesChecked += 1;
+          pushUniqueItems(parseRssXml(xml, src.brand));
         } catch (err) {
           console.warn(
             `Feed fetch skipped (${src.url}):`,
             err instanceof Error ? err.message : String(err)
           );
+        }
+      }
+
+      // Independent HTML backup for Lowara/Xylem newsroom so Google/Bing limits never halt updates
+      if (!brandFilter || brandFilter === 'lowara') {
+        const newsroomItems = await scrapeXylemNewsroom();
+        if (newsroomItems.length > 0) {
+          sourcesChecked += 1;
+          pushUniqueItems(newsroomItems);
         }
       }
 
@@ -485,6 +577,7 @@ async function createServer() {
       res.json({
         items: collected.slice(0, 60),
         fetchedCount: collected.length,
+        sourcesChecked,
         checkedAt: new Date().toISOString(),
       });
     } catch (err) {
