@@ -1002,8 +1002,27 @@ async function createServer() {
       }
 
       res.setHeader('Content-Type', 'audio/mpeg');
-      res.setHeader('Content-Length', String(buf.length));
+      res.setHeader('Accept-Ranges', 'bytes');
       res.setHeader('Cache-Control', 'public, max-age=86400');
+
+      const rangeHeader = String(req.headers.range || '');
+      if (rangeHeader) {
+        const match = rangeHeader.match(/bytes=(\d*)-(\d*)/);
+        if (match) {
+          const start = match[1] ? Number(match[1]) : 0;
+          const end = match[2] ? Math.min(Number(match[2]), buf.length - 1) : buf.length - 1;
+          if (start >= 0 && start <= end && end < buf.length) {
+            const slice = buf.subarray(start, end + 1);
+            res.status(206);
+            res.setHeader('Content-Range', `bytes ${start}-${end}/${buf.length}`);
+            res.setHeader('Content-Length', String(slice.length));
+            res.send(slice);
+            return;
+          }
+        }
+      }
+
+      res.setHeader('Content-Length', String(buf.length));
       res.send(buf);
     } catch (err) {
       res.status(502).json({
