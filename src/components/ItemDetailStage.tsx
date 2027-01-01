@@ -128,44 +128,49 @@ export const ItemDetailStage: React.FC<ItemDetailStageProps> = ({
     }
   };
 
+  const translateEntryText = async (): Promise<string> => {
+    const text = feedItem
+      ? [
+          feedItem.titleEn,
+          feedItem.exhibitionShowcaseEn || '',
+          feedItem.fullTextEn || feedItem.excerptEn,
+        ]
+          .filter(Boolean)
+          .join('. ')
+      : [catalogItem!.titleEn, catalogItem!.descriptionEn].filter(Boolean).join('. ');
+
+    let translatedText = '';
+    try {
+      const resp = await fetch('/api/translate', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ text }),
+      });
+      if (isJsonResponse(resp) && resp.ok) {
+        const data = (await resp.json()) as { translatedText?: string };
+        translatedText = (data.translatedText || '').trim();
+      }
+    } catch {
+      // Ignore server failure and fall through to direct browser translation
+    }
+    if (!translatedText) {
+      translatedText = await translateClientFallback(text);
+    }
+    if (feedItem) {
+      onUpdateItem(entryId, { translatedAr: translatedText });
+    } else {
+      onUpdateCatalog(entryId, { translatedAr: translatedText });
+    }
+    return translatedText;
+  };
+
   const handleTranslate = async () => {
     if (translatedAr && !(feedItem?.fullTextEn && translatedAr.length < 300)) return;
     setTranslating(true);
     setErrorMsg('');
     setInfoMsg('');
     try {
-      const text = feedItem
-        ? [
-            feedItem.titleEn,
-            feedItem.exhibitionShowcaseEn || '',
-            feedItem.fullTextEn || feedItem.excerptEn,
-          ]
-            .filter(Boolean)
-            .join('. ')
-        : [catalogItem!.titleEn, catalogItem!.descriptionEn].filter(Boolean).join('. ');
-
-      let translatedText = '';
-      try {
-        const resp = await fetch('/api/translate', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ text }),
-        });
-        if (isJsonResponse(resp) && resp.ok) {
-          const data = (await resp.json()) as { translatedText?: string };
-          translatedText = (data.translatedText || '').trim();
-        }
-      } catch {
-        // Ignore server failure and fall through to direct browser translation
-      }
-      if (!translatedText) {
-        translatedText = await translateClientFallback(text);
-      }
-      if (feedItem) {
-        onUpdateItem(entryId, { translatedAr: translatedText });
-      } else {
-        onUpdateCatalog(entryId, { translatedAr: translatedText });
-      }
+      await translateEntryText();
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : 'تعذرت الترجمة حالياً.');
     } finally {
@@ -291,18 +296,45 @@ export const ItemDetailStage: React.FC<ItemDetailStageProps> = ({
     }
   };
 
+  const nativeArabicText = feedItem
+    ? [
+        feedItem.titleAr || '',
+        feedItem.exhibitionShowcaseAr || '',
+        feedItem.excerptAr || '',
+      ]
+        .filter(Boolean)
+        .join('. ')
+    : `${catalogItem!.titleAr}. ${catalogItem!.descriptionAr}`;
+
+  const hasArabicTranslationOrBody = Boolean(
+    (translatedAr && /[\u0600-\u06FF]/.test(translatedAr)) ||
+      (feedItem
+        ? feedItem.excerptAr && /[\u0600-\u06FF]/.test(feedItem.excerptAr)
+        : catalogItem!.descriptionAr && /[\u0600-\u06FF]/.test(catalogItem!.descriptionAr))
+  );
+
+  // Audio ALWAYS prioritizes the Arabic translation of the English source
   const speechText =
-    yemenSummaryAr ||
     translatedAr ||
-    (feedItem
-      ? [
-          feedItem.titleAr || '',
-          feedItem.exhibitionShowcaseAr || '',
-          feedItem.excerptAr || '',
-        ]
-          .filter(Boolean)
-          .join('. ') || feedItem.titleEn
-      : `${catalogItem!.titleAr}. ${catalogItem!.descriptionAr}`);
+    (/[\u0600-\u06FF]/.test(nativeArabicText) ? nativeArabicText : '') ||
+    yemenSummaryAr ||
+    nativeArabicText ||
+    (feedItem ? feedItem.titleEn : catalogItem!.titleEn);
+
+  const handlePrepareArabicSpeech = async (): Promise<string> => {
+    if (translatedAr && /[\u0600-\u06FF]/.test(translatedAr)) return translatedAr;
+    setTranslating(true);
+    setErrorMsg('');
+    try {
+      const ar = await translateEntryText();
+      return ar;
+    } catch {
+      if (yemenSummaryAr) return yemenSummaryAr;
+      return speechText;
+    } finally {
+      setTranslating(false);
+    }
+  };
 
   const summaryBtnClass =
     brand === 'lowara'
@@ -619,6 +651,7 @@ export const ItemDetailStage: React.FC<ItemDetailStageProps> = ({
             text={speechText}
             label="استماع صوتي"
             compact
+            onPrepareText={hasArabicTranslationOrBody ? undefined : handlePrepareArabicSpeech}
           />
 
           <button

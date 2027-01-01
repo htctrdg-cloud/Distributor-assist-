@@ -7,6 +7,7 @@ interface VoicePlayerButtonProps {
   text: string;
   label?: string;
   compact?: boolean;
+  onPrepareText?: () => Promise<string>;
 }
 
 export const VoicePlayerButton: React.FC<VoicePlayerButtonProps> = ({
@@ -14,6 +15,7 @@ export const VoicePlayerButton: React.FC<VoicePlayerButtonProps> = ({
   text,
   label = 'استماع',
   compact = false,
+  onPrepareText,
 }) => {
   const [speechState, setSpeechState] = useState<SpeechState>({
     activeId: null,
@@ -31,7 +33,7 @@ export const VoicePlayerButton: React.FC<VoicePlayerButtonProps> = ({
   return (
     <button
       type="button"
-      onClick={() => toggleSpeakArabic(id, text)}
+      onClick={() => toggleSpeakArabic(id, text, onPrepareText)}
       className={`min-h-[42px] inline-flex items-center justify-center gap-1.5 rounded-xl border text-xs font-semibold transition-colors whitespace-nowrap cursor-pointer ${
         isActive
           ? 'bg-[#0B2545] border-[#0B2545] text-white'

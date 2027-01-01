@@ -245,6 +245,7 @@ function speakChunkWithBrowserSynth(
   chunks: string[],
   startIndex: number,
   token: number,
+  dominantLang: 'ar' | 'en',
   onDone: () => void
 ) {
   if (!isSpeechSynthesisSupported() || token !== playbackToken) {
@@ -289,7 +290,7 @@ function speakChunkWithBrowserSynth(
 
     const myAttempt = ++attemptToken;
     const rawChunk = chunks[chunkIdx];
-    const chunkLang = detectChunkLang(rawChunk);
+    const chunkLang = dominantLang === 'ar' ? 'ar' : detectChunkLang(rawChunk);
     const spokenChunk =
       chunkLang === 'ar'
         ? retriedPlain
@@ -361,26 +362,27 @@ function speakChunkWithBrowserSynth(
   speakNext();
 }
 
-export function toggleSpeakArabic(id: string, text: string) {
-  if (currentState.activeId === id) {
-    stopSpeaking();
+// Tiny silent WAV used to unlock HTMLAudioElement synchronously inside the user tap gesture before async translation
+const SILENT_WAV_DATA_URI =
+  'data:audio/wav;base64,UklGRigAAABXQVZFZm10IBIAAAABAAEARKwAAIhYAQACABAAAABkYXRhAgAAAAEA';
+
+function playTextWithAudioElement(
+  id: string,
+  text: string,
+  token: number,
+  audio: HTMLAudioElement
+) {
+  const chunks = splitSpeechChunks(text, 100);
+  if (chunks.length === 0) {
+    if (token === playbackToken) {
+      currentAudio = null;
+      notify(null, 'idle');
+    }
     return;
   }
 
-  stopSpeaking();
-
-  const chunks = splitSpeechChunks(text, 100);
-  if (chunks.length === 0) return;
-
-  const token = ++playbackToken;
-
-  // Unlock HTMLAudioElement immediately inside the user's tap gesture (essential for iOS Safari & Chrome)
-  const audio = new Audio();
-  audio.preload = 'auto';
-  audio.muted = false;
-  audio.volume = 1;
-  currentAudio = audio;
-  notify(id, 'loading');
+  // Keep a single consistent Arabic voice when the text contains Arabic (prevents mid-stream drop when switching voices on model codes like CFW500 / 50 Hz)
+  const dominantLang: 'ar' | 'en' = /[\u0600-\u06FF]/.test(text) ? 'ar' : 'en';
 
   const finishPlayback = () => {
     if (token !== playbackToken) return;
@@ -403,7 +405,7 @@ export function toggleSpeakArabic(id: string, text: string) {
     }
 
     const rawChunk = chunks[chunkIdx];
-    const chunkLang = detectChunkLang(rawChunk);
+    const chunkLang = dominantLang === 'ar' ? 'ar' : detectChunkLang(rawChunk);
     const sources = buildAudioSources(rawChunk, chunkLang);
 
     if (sourceIdx >= sources.length) {
@@ -417,7 +419,7 @@ export function toggleSpeakArabic(id: string, text: string) {
         // ignore
       }
       currentAudio = null;
-      speakChunkWithBrowserSynth(id, chunks, chunkIdx, token, finishPlayback);
+      speakChunkWithBrowserSynth(id, chunks, chunkIdx, token, dominantLang, finishPlayback);
       return;
     }
 
@@ -490,7 +492,10 @@ export function toggleSpeakArabic(id: string, text: string) {
       const playPromise = audio.play();
       if (playPromise && typeof playPromise.catch === 'function') {
         playPromise.catch((err: unknown) => {
-          const name = err && typeof err === 'object' && 'name' in err ? String((err as { name: string }).name) : '';
+          const name =
+            err && typeof err === 'object' && 'name' in err
+              ? String((err as { name: string }).name)
+              : '';
           // AbortError simply means another chunk/stop superseded this attempt
           if (name === 'AbortError') return;
           tryNextSource();
@@ -502,6 +507,70 @@ export function toggleSpeakArabic(id: string, text: string) {
   };
 
   playChunk(0, 0);
+}
+
+export function toggleSpeakArabic(
+  id: string,
+  text: string,
+  onPrepareText?: () => Promise<string>
+) {
+  if (currentState.activeId === id) {
+    stopSpeaking();
+    return;
+  }
+
+  stopSpeaking();
+
+  const token = ++playbackToken;
+
+  // Unlock HTMLAudioElement immediately inside the user's tap gesture (essential for iOS Safari & Chrome)
+  const audio = new Audio();
+  audio.preload = 'auto';
+  audio.muted = false;
+  audio.volume = 1;
+  currentAudio = audio;
+  notify(id, 'loading');
+
+  if (onPrepareText) {
+    // Prime playback synchronously inside the tap gesture so Chrome/Safari allow MP3 playback after async translation
+    try {
+      audio.src = SILENT_WAV_DATA_URI;
+      const unlockPromise = audio.play();
+      if (unlockPromise && typeof unlockPromise.catch === 'function') {
+        unlockPromise.catch(() => {
+          // ignore silent unlock rejection
+        });
+      }
+    } catch {
+      // ignore
+    }
+
+    onPrepareText()
+      .then((prepared) => {
+        if (token !== playbackToken) return;
+        const finalText = (prepared || text || '').trim();
+        if (!finalText) {
+          currentAudio = null;
+          notify(null, 'idle');
+          return;
+        }
+        playTextWithAudioElement(id, finalText, token, audio);
+      })
+      .catch(() => {
+        if (token !== playbackToken) return;
+        // Fallback to whatever text was already available if translation failed
+        const fallbackText = (text || '').trim();
+        if (!fallbackText) {
+          currentAudio = null;
+          notify(null, 'idle');
+          return;
+        }
+        playTextWithAudioElement(id, fallbackText, token, audio);
+      });
+    return;
+  }
+
+  playTextWithAudioElement(id, text, token, audio);
 }
 
 interface SpeechRecognitionInstance {
